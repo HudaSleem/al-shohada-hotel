@@ -557,17 +557,19 @@ elif st.session_state.page == "language":
         unsafe_allow_html=True
     )
 
-    st.markdown(
-        '<div class="page-title">Choose Your Language</div>',
-        unsafe_allow_html=True
-    )
+st.markdown(
+    f'<div class="page-title">'
+    f'{"اختر لغتك" if st.session_state.language_choice == "Arabic" else "Choose Your Language"}'
+    f'</div>',
+    unsafe_allow_html=True
+)
 
-    st.markdown(
-        '<div class="page-subtitle">'
-        'يرجى اختيار اللغة المفضلة لديك'
-        '</div>',
-        unsafe_allow_html=True
-    )
+st.markdown(
+    f'<div class="page-subtitle">'
+    f'{"يرجى اختيار اللغة المفضلة لديك" if st.session_state.language_choice == "Arabic" else "Please choose your preferred language"}'
+    f'</div>',
+    unsafe_allow_html=True
+)
 
     col1, col2 = st.columns(2)
 
