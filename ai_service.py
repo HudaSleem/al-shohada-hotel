@@ -1,12 +1,14 @@
-import sqlite3
-import requests
+import os
+import re
 import json
-import threading
-import time
-from pathlib import Path
+import streamlit as st
+from google import genai
 
-OLLAMA_URL = "http://127.0.0.1:11434/api/chat"
-OLLAMA_MODEL = "qwen2.5:3b"
+# =====================================================
+# 1. SETTINGS
+# =====================================================
+
+MODEL_NAME = "gemini-3.8-flash"
 
 DEPARTMENTS = [
     "Food and Beverage",
@@ -25,98 +27,109 @@ DEPARTMENTS = [
     "Public Areas",
     "Other Services"
 ]
+
 PRIORITIES = ["Low", "Medium", "High", "Critical"]
 
-_threads = {}
-_lock = threading.Lock()
+# =====================================================
+# 2. API KEY
+# =====================================================
 
-
-def ensure_ai_columns(db_path):
-    conn = sqlite3.connect(str(db_path), timeout=30)
+def get_api_key():
     try:
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS complaints (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                created_at TEXT,
-                guest_name TEXT,
-                mobile TEXT,
-                room TEXT,
-                room_number TEXT,
-                language TEXT,
-                complaint TEXT,
-                department TEXT,
-                priority TEXT,
-                sentiment TEXT,
-                summary TEXT,
-                reason TEXT,
-                recommended_action TEXT,
-                guest_response TEXT,
-                status TEXT DEFAULT 'New',
-                assigned_to TEXT,
-                manager_notes TEXT,
-                updated_at TEXT,
-                complaint_ref TEXT,
-                image_path TEXT,
-                ai_status TEXT DEFAULT 'Pending',
-                analysis_error TEXT
-            )
-        """)
+        key = st.secrets.get("GEMINI_API_KEY", "")
+        if key:
+            return str(key).strip()
+    except Exception:
+        pass
 
-        columns = {
-            row[1] for row in conn.execute(
-                "PRAGMA table_info(complaints)"
-            ).fetchall()
-        }
+    return os.getenv("GEMINI_API_KEY", "").strip()
 
-        additions = {
-            "complaint_ref": "TEXT",
-            "image_path": "TEXT",
-            "reason": "TEXT",
-            "ai_status": "TEXT DEFAULT 'Pending'",
-            "analysis_error": "TEXT"
-        }
 
-        for name, definition in additions.items():
-            if name not in columns:
-                conn.execute(
-                    f"ALTER TABLE complaints ADD COLUMN {name} {definition}"
-                )
+# =====================================================
+# 3. PRIVACY FILTER
+# =====================================================
 
-        conn.commit()
-    finally:
-        conn.close()
+def clean_complaint(text):
+    if not text:
+        return ""
 
-def analyze_complaint(complaint, language):
+    text = str(text)
+
+    # Remove email addresses
+    text = re.sub(
+        r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b",
+        "[EMAIL REMOVED]",
+        text
+    )
+
+    # Remove phone numbers
+    text = re.sub(
+        r"(?<!\w)(?:\+?966|0)?[0-9٠-٩۰-۹]{8,12}(?!\w)",
+        "[PHONE REMOVED]",
+        text
+    )
+
+    # Remove room numbers following room-related labels
+    text = re.sub(
+        r"(room|رقم الغرفة|الغرفة)\s*[:#-]?\s*[0-9٠-٩۰-۹]+",
+        "[ROOM REMOVED]",
+        text,
+        flags=re.IGNORECASE
+    )
+
+    return text.strip()
+
+
+# =====================================================
+# 4. AI ANALYSIS
+# =====================================================
+
+def analyze_complaint(complaint, language="Arabic"):
+
+    api_key = get_api_key()
+
+    if not api_key:
+        raise RuntimeError(
+            "Gemini API key is missing. Check Streamlit Secrets."
+        )
+
     is_arabic = language in ("Arabic", "العربية")
 
     if is_arabic:
-        output_language = "Arabic"
         priority_values = ["منخفضة", "متوسطة", "عالية", "حرجة"]
         sentiment_values = ["إيجابي", "محايد", "سلبي"]
+        output_language = "Arabic"
     else:
-        output_language = "English"
         priority_values = ["Low", "Medium", "High", "Critical"]
         sentiment_values = ["Positive", "Neutral", "Negative"]
+        output_language = "English"
+
+    safe_complaint = clean_complaint(complaint)
+
+    if not safe_complaint:
+        raise ValueError("Complaint text is empty.")
+
+    client = genai.Client(api_key=api_key)
 
     schema = {
-        "type": "object",
+        "type": "OBJECT",
         "properties": {
             "department": {
-                "type": "string",
+                "type": "STRING",
                 "enum": DEPARTMENTS
             },
             "priority": {
-                "type": "string",
+                "type": "STRING",
                 "enum": priority_values
             },
             "sentiment": {
-                "type": "string",
+                "type": "STRING",
                 "enum": sentiment_values
             },
-            "summary": {"type": "string"},
-            "reason": {"type": "string"},
-            "recommended_action": {"type": "string"},
-            "guest_response": {"type": "string"}
+            "summary": {"type": "STRING"},
+            "reason": {"type": "STRING"},
+            "recommended_action": {"type": "STRING"},
+            "guest_response": {"type": "STRING"}
         },
         "required": [
             "department",
@@ -129,49 +142,21 @@ def analyze_complaint(complaint, language):
         ]
     }
 
-    if is_arabic:
-        language_instruction = """
-IMPORTANT LANGUAGE RULE:
-The guest selected Arabic.
-
-Write ALL text fields in clear, natural Arabic only.
-Do not use English words or English sentences.
-This applies to:
-- priority
-- sentiment
-- summary
-- reason
-- recommended_action
-- guest_response
-
-The department field is the ONLY exception:
-It MUST remain in English and MUST exactly match one
-of the allowed department names.
-
-Do not mix Arabic and English in any text field.
-"""
-    else:
-        language_instruction = """
-IMPORTANT LANGUAGE RULE:
-The guest selected English.
-
-Write ALL text fields in English only.
-Do not use Arabic words or Arabic sentences.
-
-The department field must remain in English and exactly
-match one of the allowed department names.
-Do not mix languages.
-"""
-
     prompt = f"""
-You are an expert hotel complaint analysis AI
-for Al Shohada Hotel.
+You are an expert hotel complaint analysis assistant
+for Al Shohada Hotel in Makkah.
 
-Analyze the actual meaning and context of the complaint.
-Understand Saudi Arabic dialect when applicable.
-Do not classify using isolated keywords.
+Analyze the meaning and context of the complaint.
+Understand Saudi Arabic dialect.
 
-{language_instruction}
+IMPORTANT:
+- The output language is {output_language}.
+- All text fields must use that language only.
+- Department must remain in English.
+- Never identify or guess the guest's identity.
+- Do not repeat personal information.
+- Do not invent facts.
+- Be professional, empathetic and concise.
 
 Allowed departments:
 {json.dumps(DEPARTMENTS, ensure_ascii=False)}
@@ -193,8 +178,7 @@ Department guidance:
 - Laundry: washing, ironing, damaged or missing clothes.
 - Information Technology: Wi-Fi, internet,
   and network problems.
-- Telephone and Central: hotel telephone,
-  central and call transfers.
+- Telephone and Central: hotel telephone and calls.
 - Bell Desk: luggage handling and baggage delivery.
 - Parking: parking spaces and valet.
 - Guest Relations: general dissatisfaction or staff
@@ -211,175 +195,59 @@ Low = minor or non-urgent issue.
 
 If multiple issues exist, choose the department
 responsible for the main problem.
-Do not invent facts.
-Write a useful, professional and empathetic response
-to the guest.
 
 Complaint:
-{complaint}
+{safe_complaint}
 """
 
-    payload = {
-        "model": OLLAMA_MODEL,
-        "messages": [
-            {
-                "role": "system",
-                "content": (
-                    "Analyze hotel complaints. "
-                    "Follow the requested output language exactly. "
-                    "Return valid JSON only."
-                )
-            },
-            {
-                "role": "user",
-                "content": prompt
-            }
-        ],
-        "format": schema,
-        "stream": False,
-        "options": {"temperature": 0.1}
-    }
-
-    response = requests.post(
-        OLLAMA_URL,
-        json=payload,
-        timeout=180
+    response = client.models.generate_content(
+        model=MODEL_NAME,
+        contents=prompt,
+        config={
+            "response_mime_type": "application/json",
+            "response_schema": schema,
+            "temperature": 0.1,
+            "max_output_tokens": 1200
+        }
     )
-    response.raise_for_status()
 
-    content = response.json()["message"]["content"]
-    result = json.loads(content)
+    if not response.text:
+        raise ValueError("Gemini returned an empty response.")
+
+    result = json.loads(response.text)
 
     if result["department"] not in DEPARTMENTS:
-        raise ValueError("AI returned an unknown department.")
+        raise ValueError("Invalid department returned by AI.")
 
     if result["priority"] not in priority_values:
-        raise ValueError("AI returned an invalid priority.")
+        raise ValueError("Invalid priority returned by AI.")
 
     if result["sentiment"] not in sentiment_values:
-        raise ValueError("AI returned an invalid sentiment.")
+        raise ValueError("Invalid sentiment returned by AI.")
 
-    text_fields = [
+    required_fields = [
         "summary",
         "reason",
         "recommended_action",
         "guest_response"
     ]
 
-    for field in text_fields:
-        if not isinstance(result.get(field), str) or not result[field].strip():
-            raise ValueError(f"AI returned an empty field: {field}")
+    for field in required_fields:
+        if not isinstance(result.get(field), str):
+            raise ValueError(f"Invalid AI field: {field}")
+
+        if not result[field].strip():
+            raise ValueError(f"Empty AI field: {field}")
 
     return result
-def process_next_complaint(db_path):
-    conn = sqlite3.connect(str(db_path), timeout=30)
-    conn.row_factory = sqlite3.Row
-
-    try:
-        conn.execute("BEGIN IMMEDIATE")
-
-        row = conn.execute("""
-            SELECT id, complaint, language
-            FROM complaints
-            WHERE ai_status = 'Pending'
-            ORDER BY id ASC
-            LIMIT 1
-        """).fetchone()
-
-        if row is None:
-            conn.commit()
-            return False
-
-        complaint_id = row["id"]
-
-        conn.execute("""
-            UPDATE complaints
-            SET ai_status = 'Analyzing',
-                analysis_error = NULL
-            WHERE id = ?
-        """, (complaint_id,))
-
-        conn.commit()
-
-        result = None
-        error_message = None
-
-        for attempt in range(3):
-            try:
-                result = analyze_complaint(
-                    row["complaint"] or "",
-                    row["language"] or "Arabic"
-                )
-                break
-            except Exception as error:
-                error_message = str(error)
-                time.sleep(2)
-
-        if result is not None:
-            conn.execute("""
-                UPDATE complaints
-                SET department = ?,
-                    priority = ?,
-                    sentiment = ?,
-                    summary = ?,
-                    reason = ?,
-                    recommended_action = ?,
-                    guest_response = ?,
-                    ai_status = 'Completed',
-                    analysis_error = NULL,
-                    updated_at = CURRENT_TIMESTAMP
-                WHERE id = ?
-            """, (
-                result["department"],
-                result["priority"],
-                result["sentiment"],
-                result["summary"],
-                result["reason"],
-                result["recommended_action"],
-                result["guest_response"],
-                complaint_id
-            ))
-        else:
-            conn.execute("""
-                UPDATE complaints
-                SET ai_status = 'Failed',
-                    analysis_error = ?,
-                    updated_at = CURRENT_TIMESTAMP
-                WHERE id = ?
-            """, (error_message or "Unknown error", complaint_id))
-
-        conn.commit()
-        return True
-
-    finally:
-        conn.close()
 
 
-def worker_loop(db_path):
-    while True:
-        try:
-            processed = process_next_complaint(db_path)
-            if not processed:
-                time.sleep(2)
-        except Exception:
-            time.sleep(5)
+# =====================================================
+# 5. TEMPORARY COMPATIBILITY
+# =====================================================
 
+# The old SQLite worker is no longer used.
+# Cloud database integration will be added next.
 
-def start_worker(db_path):
-    path = str(Path(db_path).resolve())
-
-    with _lock:
-        current = _threads.get(path)
-
-        if current is not None and current.is_alive():
-            return
-
-        ensure_ai_columns(path)
-
-        thread = threading.Thread(
-            target=worker_loop,
-            args=(path,),
-            daemon=True
-        )
-        thread.start()
-        _threads[path] = thread
+def start_worker(db_path=None):
+    return None
