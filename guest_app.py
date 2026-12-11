@@ -552,26 +552,28 @@ if st.session_state.page == "welcome":
 
 elif st.session_state.page == "language":
 
+    ar_choice = st.session_state.language_choice == "Arabic"
+
     st.markdown(
         f'<div style="text-align:center">{logo}</div>',
         unsafe_allow_html=True
     )
 
-st.markdown(
-    f'<div class="page-title">'
-    f'{"اختر لغتك" if st.session_state.language_choice == "Arabic" else "Choose Your Language"}'
-    f'</div>',
-    unsafe_allow_html=True
-)
+    st.markdown(
+        f'<div class="page-title">'
+        f'{"اختر لغتك" if ar_choice else "Choose Your Language"}'
+        f'</div>',
+        unsafe_allow_html=True
+    )
 
-st.markdown(
-    f'<div class="page-subtitle">'
-    f'{"يرجى اختيار اللغة المفضلة لديك" if st.session_state.language_choice == "Arabic" else "Please choose your preferred language"}'
-    f'</div>',
-    unsafe_allow_html=True
-)
+    st.markdown(
+        f'<div class="page-subtitle">'
+        f'{"يرجى اختيار اللغة المفضلة لديك" if ar_choice else "Please choose your preferred language"}'
+        f'</div>',
+        unsafe_allow_html=True
+    )
 
-col1, col2 = st.columns(2)
+    col1, col2 = st.columns(2)
 
     with col1:
         if st.button("English", use_container_width=True):
@@ -586,10 +588,12 @@ col1, col2 = st.columns(2)
     language = st.session_state.language_choice
     ar = language == "Arabic"
 
+    selected_language = "العربية" if ar else "English"
+
     st.markdown(
         f'<div style="text-align:center;color:#172D46;'
         f'font-weight:bold;margin:8px;">'
-        f'✓ {language}</div>',
+        f'✓ {selected_language}</div>',
         unsafe_allow_html=True
     )
 
@@ -613,8 +617,6 @@ col1, col2 = st.columns(2)
         ):
             st.session_state.page = "welcome"
             st.rerun()
-
-
 # =====================================================
 # 11. GUEST INFORMATION PAGE
 # =====================================================
