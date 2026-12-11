@@ -896,17 +896,20 @@ elif st.session_state.page == "complaint":
 
                 st.rerun()
 
-            except Exception:
+except Exception as error:
                 st.error(
-                    "تعذر إرسال الشكوى. يرجى المحاولة مرة أخرى."
+                    "تعذر إرسال الشكوى."
                     if ar else
-                    "Unable to submit your complaint. Please try again."
+                    "Unable to submit your complaint."
                 )
 
+                st.error("تفاصيل الخطأ:")
+                st.code(str(error))
+
                 st.caption(
-                    "إذا تكرر الخطأ، يرجى التواصل مع فريق الفندق."
+                    "أرسلي صورة رسالة الخطأ للمساعدة في حل المشكلة."
                     if ar else
-                    "If the problem continues, please contact the hotel team."
+                    "Please share a screenshot of the error."
                 )
 
 
