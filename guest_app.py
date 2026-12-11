@@ -320,8 +320,16 @@ header {
 .stTextInput input,
 .stTextArea textarea {
     background: #FFFFFF !important;
+    color: #172D46 !important;
+    -webkit-text-fill-color: #172D46 !important;
     border: 1px solid #D6C5A5 !important;
     border-radius: 8px !important;
+}
+
+.stTextInput input::placeholder,
+.stTextArea textarea::placeholder {
+    color: #8A806F !important;
+    opacity: 1 !important;
 }
 
 @keyframes appear {
