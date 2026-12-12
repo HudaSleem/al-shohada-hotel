@@ -744,10 +744,7 @@ def create_excel_report(complaints):
             "الشكوى / Complaint": get_value(complaint, "complaint"),
             "القسم / Department": department_export,
             "الموظف المذكور / Reported Employee": get_value(complaint, "responsible_person"),
-            "ملاحظات المدير / Manager Notes": get_value(complaint, "manager_notes"),
-            "حالة تحليل القسم / AI Status": get_value(complaint, "ai_status", default="Pending"),
-            "المرفق / Attachment": "نعم" if complaint.get("image_path") else "لا",
-            "سبب فشل التحليل / Analysis Error": get_value(complaint, "analysis_error")
+            "المرفق / Attachment": "نعم" if complaint.get("image_path") else "لا"
         })
 
     df = pd.DataFrame(export_rows)
@@ -760,7 +757,7 @@ def create_excel_report(complaints):
         white = "FFFFFF"
         navy = "18324B"
         gold = "C5A46D"
-        blue = "EAF4FC"
+        blue = "DCEFFC"
 
         if ws.max_row >= 2:
             table = Table(
@@ -832,10 +829,7 @@ def create_excel_report(complaints):
             "F": 55,
             "G": 30,
             "H": 28,
-            "I": 45,
-            "J": 22,
-            "K": 18,
-            "L": 45
+            "I": 18
         }
 
         for column, width in widths.items():
