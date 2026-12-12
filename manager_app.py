@@ -128,8 +128,8 @@ html, body, [class*="css"] {
 
 .logo-container img {
     display: block;
-    width: 260px;
-    max-width: 80%;
+    width: 400px;
+    max-width: 95%;
     height: auto;
     object-fit: contain;
     margin: 0 auto;
@@ -250,7 +250,7 @@ hr {
     }
 
     .logo-container img {
-        width: 245px;
+        width: 340px;
     }
 
     .logo-container {
