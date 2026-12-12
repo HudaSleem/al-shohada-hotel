@@ -16,6 +16,7 @@ from ai_service import classify_department
 
 # Keep this constant here so the dashboard also works with an older ai_service.py.
 NEEDS_REVIEW = "Needs Review"
+CLASSIFIER_VERSION = "2026-12-12-v4"
 
 # =====================================================
 # 1. APP SETTINGS
@@ -585,11 +586,15 @@ def is_pending_ai(complaint):
     department = str(complaint.get("department") or "").strip().lower()
     ai_status = str(complaint.get("ai_status") or "").strip().lower()
 
-    # Retry only records that were never classified or whose analysis failed.
-    # Successfully classified complaints are not sent back for manager selection.
+    # Never overwrite a department explicitly corrected by the manager.
+    if ai_status == "manual":
+        return False
+
+    # Re-run the latest classifier on records previously left in Needs Review.
+    # This allows improvements to the keyword library to repair older AI results.
     return (
-        department in ("", "pending ai analysis", "بانتظار التحليل")
-        or ai_status in ("pending", "failed")
+        department in ("", "pending ai analysis", "بانتظار التحليل", "needs review", "need review")
+        or ai_status in ("pending", "failed", "needs review")
     )
 
 
@@ -607,6 +612,12 @@ def needs_manager_review(complaint):
 # =====================================================
 
 def analyze_pending_complaints(client, complaints):
+    # Clear per-session attempt cache whenever the classifier version changes.
+    # This makes existing Needs Review records eligible for one fresh analysis.
+    if st.session_state.get("classifier_version") != CLASSIFIER_VERSION:
+        st.session_state["auto_attempted_ids"] = set()
+        st.session_state["classifier_version"] = CLASSIFIER_VERSION
+
     if "auto_attempted_ids" not in st.session_state:
         st.session_state["auto_attempted_ids"] = set()
 
