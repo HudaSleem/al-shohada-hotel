@@ -1,378 +1,340 @@
 import re
 import unicodedata
 
-
-# =====================================================
-# SETTINGS
-# =====================================================
-
+# Keep stored IDs unchanged so existing Supabase records continue to work.
 DEPARTMENTS = [
-    "Food and Beverage",
-    "Housekeeping",
-    "Maintenance",
-    "Reception",
-    "Room Service",
-    "Telephone and Central",
-    "Bell Desk",
-    "Security",
-    "Laundry",
-    "Information Technology",
-    "Parking",
-    "Guest Relations",
-    "Reservations",
-    "Public Areas",
-    "Other Services"
+    "Food and Beverage", "Housekeeping", "Maintenance", "Reception",
+    "Room Service", "Telephone and Central", "Bell Desk", "Security",
+    "Laundry", "Information Technology", "Parking", "Guest Relations",
+    "Reservations", "Public Areas", "Other Services"
 ]
-
 NEEDS_REVIEW = "Needs Review"
 
-
-# =====================================================
-# TEXT NORMALIZATION
-# =====================================================
-
-def normalize_text(text):
-    """Normalize Arabic and English complaint text."""
-
-    if not text:
-        return ""
-
-    text = str(text).lower().strip()
-
-    # Remove Arabic diacritics
-    text = re.sub(r"[\u064B-\u065F\u0670]", "", text)
-
-    # Normalize Arabic letters
-    text = text.replace("أ", "ا")
-    text = text.replace("إ", "ا")
-    text = text.replace("آ", "ا")
-    text = text.replace("ى", "ي")
-    text = text.replace("ة", "ه")
-
-    # Normalize Arabic and Persian digits
-    digit_map = str.maketrans(
-        "٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹",
-        "01234567890123456789"
-    )
-    text = text.translate(digit_map)
-
-    # Remove punctuation and extra spaces
-    text = re.sub(r"[^\w\s]", " ", text)
-    text = re.sub(r"\s+", " ", text)
-
-    return text.strip()
-
-
-# =====================================================
-# PRIVACY FILTER
-# =====================================================
-
-def clean_complaint(text):
-
-    if not text:
-        return ""
-
-    text = str(text)
-
-    text = re.sub(
-        r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b",
-        "[EMAIL REMOVED]",
-        text
-    )
-
-    text = re.sub(
-        r"(?<!\w)(?:\+?966|0)?[0-9٠-٩۰-۹]{8,12}(?!\w)",
-        "[PHONE REMOVED]",
-        text
-    )
-
-    text = re.sub(
-        r"(room|رقم الغرفة|الغرفة)\s*[:#-]?\s*[0-9٠-٩۰-۹]+",
-        "[ROOM REMOVED]",
-        text,
-        flags=re.IGNORECASE
-    )
-
-    return text.strip()
-
-
-# =====================================================
-# DEPARTMENT KEYWORDS
-# =====================================================
-
-DEPARTMENT_KEYWORDS = {
-
-    "Food and Beverage": [
-        "restaurant", "buffet", "breakfast", "lunch", "dinner",
-        "food", "meal", "food quality", "cold food", "raw food",
-        "spoiled food", "bad food", "drink", "juice", "coffee",
-        "tea", "waiter", "waitress", "menu", "dining",
-        "المطعم", "بوفيه", "الفطور", "الافطار", "الغداء",
-        "العشاء", "الاكل", "الطعام", "الوجبه", "وجبه",
-        "الاكل بارد", "الاكل سيء", "الاكل مو طازج",
-        "الاكل مو مستوي", "الاكل فاسد", "المشروبات",
-        "العصير", "القهوه", "الشاي", "النادل", "المنيو"
-    ],
-
-    "Housekeeping": [
-        "room cleaning", "cleaning room", "dirty room",
-        "room is dirty", "unclean room", "clean my room",
-        "towels", "bedsheet", "bed sheets", "pillow",
-        "blanket", "dust", "dirty bathroom", "dirty floor",
-        "room cleanliness", "cleaning service",
-        "تنظيف الغرفه", "نظافه الغرفه", "الغرفه وسخه",
-        "الغرفه غير نظيفه", "الغرفه مو نظيفه",
-        "الغرفه متسخه", "ابغى تنظيف", "ابي تنظيف",
-        "تنظيف الغرف", "المناشف", "الفوط", "المخدات",
-        "المخده", "البطانيه", "الشراشف", "الملايات",
-        "الحمام وسخ", "الغبار", "النظافه"
-    ],
-
-    "Maintenance": [
-        "air conditioning", "air conditioner", "ac not working",
-        "ac broken", "aircon", "heater", "heating",
-        "electricity", "electrical", "power outage",
-        "light not working", "broken light", "plumbing",
-        "water leak", "leaking water", "blocked drain",
-        "broken shower", "broken toilet", "broken door",
-        "broken furniture", "not working", "repair",
-        "المكيف", "التكييف", "المكيف خربان",
-        "المكيف ما يبرد", "المكيف ما يشتغل",
-        "المكيف ضعيف", "التكييف ضعيف",
-        "الكهرباء", "الكهربا", "انقطاع الكهرباء",
-        "النور", "اللمبه", "الاضاءه",
-        "تسريب ماء", "تسريب موية", "تهريب موية",
-        "ماسوره", "السباكه", "الحنفيه",
-        "الدش خربان", "الشاور خربان",
-        "المرحاض خربان", "الباب خربان",
-        "الاثاث خربان", "عطل", "خربان", "صيانة",
-        "صيانه", "اصلاح", "مكسور"
-    ],
-
-    "Reception": [
-        "check in", "check-in", "check out", "check-out",
-        "reception desk", "front desk", "receptionist",
-        "waiting at reception", "room key", "key card",
-        "wrong bill", "billing", "invoice", "payment",
-        "long wait at reception",
-        "الاستقبال", "موظف الاستقبال", "موظفه الاستقبال",
-        "تسجيل الدخول", "تسجيل الخروج",
-        "تشيك ان", "تشيك اوت", "مفتاح الغرفه",
-        "بطاقه الغرفه", "الفاتوره", "الحساب",
-        "الدفع", "المحاسبه", "انتظار الاستقبال"
-    ],
-
-    "Room Service": [
-        "room service", "order to room", "food delivery",
-        "deliver to room", "room order", "in room dining",
-        "missing room order", "late room service",
-        "خدمه الغرف", "خدمة الغرف", "طلب غرفه",
-        "طلب للغرفه", "توصيل للغرفه", "اطلب للغرفه",
-        "ابغى اطلب للغرفه", "ابي اطلب للغرفه",
-        "توصيل الطلب", "طلب متاخر", "الطلب ما وصل",
-        "الطلب ما جاني", "تأخر الطلب", "تاخر الطلب"
-    ],
-
-    "Telephone and Central": [
-        "hotel phone", "room phone", "telephone",
-        "phone line", "phone not working", "call center",
-        "operator", "cannot call", "no dial tone",
-        "التليفون", "التلفون", "الهاتف",
-        "هاتف الغرفه", "تلفون الغرفه",
-        "السنترال", "الاتصالات", "الاتصال",
-        "ما اقدر اتصل", "الهاتف لا يعمل",
-        "التلفون خربان", "الخط مشغول"
-    ],
-
-    "Bell Desk": [
-        "luggage", "baggage", "suitcase", "baggage delivery",
-        "luggage delivery", "bell boy", "bell desk",
-        "carry bags", "lost luggage",
-        "الحقائب", "الشنط", "الشنطه", "الحقائب",
-        "حمل الشنط", "توصيل الشنط", "نقل الحقائب",
-        "عامل الحقائب", "موظف حمل الحقائب",
-        "العفش", "الامتعه"
-    ],
-
-    "Security": [
-        "security", "theft", "stolen", "missing belongings",
-        "harassment", "threat", "fight", "unsafe",
-        "suspicious person", "unauthorized entry",
-        "سرقه", "انسرقت", "مسروق", "مفقودات",
-        "تحرش", "تهديد", "مضايقه", "مضايقات",
-        "مشكله امنيه", "شخص غريب", "دخول بدون اذن",
-        "عدم الامان", "الامن", "السلامه", "شجار"
-    ],
-
-    "Laundry": [
-        "laundry", "washing clothes", "dry cleaning",
-        "ironing", "clothes damaged", "missing clothes",
-        "clothes not returned", "laundry service",
-        "المغسله", "الغسيل", "غسيل الملابس",
-        "كي الملابس", "كوي الملابس", "تنظيف الملابس",
-        "ملابسي", "ملابس ضاعت", "الملابس ضاعت",
-        "الملابس تضررت", "ملابس تالفه",
-        "ملابس ما رجعت", "المكوى"
-    ],
-
-    "Information Technology": [
-        "wifi", "wi-fi", "internet", "network",
-        "connection", "slow internet", "no internet",
-        "internet not working", "password wifi",
-        "computer", "printer", "system error",
-        "application", "software", "technical issue",
-        "الواي فاي", "الوايفاي", "الانترنت",
-        "الشبكه", "الشبكة", "الشبكه ضعيفه",
-        "النت ضعيف", "النت فاصل", "النت ما يشتغل",
-        "ما فيه انترنت", "كلمه مرور الواي فاي",
-        "الكمبيوتر", "الطابعه", "النظام",
-        "مشكله تقنيه", "مشكله فنيه", "التطبيق"
-    ],
-
-    "Parking": [
-        "parking", "car park", "valet", "parking space",
-        "parking spot", "car parking", "vehicle",
-        "مواقف", "المواقف", "موقف السياره",
-        "مواقف السيارات", "الفاليه", "صف السيارات",
-        "السياره", "سيارتي", "موقف", "ركن السياره"
-    ],
-
-    "Guest Relations": [
-        "guest relations", "customer service",
-        "complaint handling", "bad experience",
-        "unhappy with service", "general dissatisfaction",
-        "staff behavior", "rude staff", "unprofessional staff",
-        "تجربه سيئه", "تجربة سيئة", "غير راضي",
-        "مو راضي", "غير راضيه", "مو راضيه",
-        "تعامل الموظفين", "اسلوب الموظف",
-        "الموظف غير محترم", "الموظفه غير محترمه",
-        "سوء التعامل", "خدمه سيئه", "شكوى عامه"
-    ],
-
-    "Reservations": [
-        "reservation", "booking", "book a room",
-        "cancel booking", "booking cancellation",
-        "change reservation", "modify booking",
-        "booking confirmation", "booking date",
-        "double booking", "room reservation",
-        "حجز", "الحجز", "حجوزات", "تأكيد الحجز",
-        "تاكيد الحجز", "الغاء الحجز", "الغاء حجز",
-        "تعديل الحجز", "تغيير الحجز",
-        "موعد الحجز", "تاريخ الحجز",
-        "حجز غرفه", "حجز غرفة", "حجز مكرر"
-    ],
-
-    "Public Areas": [
-        "lobby", "corridor", "hallway", "elevator",
-        "lift", "public bathroom", "public toilet",
-        "public area", "hotel entrance", "waiting area",
-        "common area", "public facilities",
-        "اللوبي", "الردهة", "الممر", "الممرات",
-        "المصعد", "الاسانسير", "دورات المياه العامه",
-        "دوره المياه العامه", "مدخل الفندق",
-        "المدخل", "المرافق العامه", "المناطق العامه",
-        "الصاله", "صاله الانتظار"
-    ],
-
-    "Other Services": [
-        "other service", "miscellaneous service"
-    ]
+# Display labels for the interface. The manager_app can use this mapping.
+DEPARTMENT_DISPLAY_NAMES = {
+    "Food and Beverage": "Food and Beverage",
+    "Housekeeping": "Housekeeping",
+    "Maintenance": "Maintenance",
+    "Reception": "Reception",
+    "Room Service": "الإشراف الداخلي",
+    "Telephone and Central": "Operator",
+    "Bell Desk": "Bell Desk",
+    "Security": "Security",
+    "Laundry": "Laundry",
+    "Information Technology": "Information Technology",
+    "Parking": "Parking",
+    "Guest Relations": "Guest Relations",
+    "Reservations": "Reservations",
+    "Public Areas": "Public Areas",
+    "Other Services": "Other Services",
+}
+DEPARTMENT_ALIASES = {
+    "Operator": "Telephone and Central",
+    "Telephone": "Telephone and Central",
+    "Central": "Telephone and Central",
 }
 
+DIACRITICS = re.compile(r"[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]")
 
-# =====================================================
-# CLASSIFICATION ENGINE
-# =====================================================
+def normalize_text(text):
+    if text is None:
+        return ""
+    text = unicodedata.normalize("NFKC", str(text).lower().strip())
+    text = DIACRITICS.sub("", text)
+    for old, new in {
+        "أ": "ا", "إ": "ا", "آ": "ا", "ٱ": "ا",
+        "ى": "ي", "ؤ": "و", "ئ": "ي", "ة": "ه",
+        "ک": "ك", "ی": "ي"
+    }.items():
+        text = text.replace(old, new)
+    text = text.translate(str.maketrans(
+        "٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹",
+        "01234567890123456789"
+    ))
+    text = re.sub(r"[^\w\s]", " ", text, flags=re.UNICODE)
+    return re.sub(r"\s+", " ", text).strip()
+
+def clean_complaint(text):
+    if not text:
+        return ""
+    text = str(text)
+    text = re.sub(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b",
+                  "[EMAIL REMOVED]", text)
+    text = re.sub(r"(?<!\w)(?:\+?966|0)?[0-9٠-٩۰-۹]{8,12}(?!\w)",
+                  "[PHONE REMOVED]", text)
+    text = re.sub(r"(room|رقم الغرفة|الغرفة)\s*[:#-]?\s*[0-9٠-٩۰-۹]+",
+                  "[ROOM REMOVED]", text, flags=re.IGNORECASE)
+    return text.strip()
+
+# Each section has bilingual seed phrases. Phrase patterns expand coverage
+# to more than 100 searchable forms per section without external APIs.
+SEEDS = {
+"Food and Beverage": [
+"restaurant","buffet","breakfast","lunch","dinner","food","meal","dish","menu","drink",
+"juice","coffee","tea","water","waiter","chef","food quality","cold food","raw food",
+"spoiled food","bad taste","dirty plate","dirty glass","dirty table","food allergy",
+"vegetarian food","food portion","wrong order","late meal","empty buffet","restaurant bill",
+"المطعم","البوفيه","الفطور","الافطار","الغداء","العشاء","الاكل","الطعام","الوجبة","الوجبات",
+"المشروبات","العصير","القهوة","الشاي","الموية","النادل","الشيف","جودة الطعام","الاكل بارد",
+"الاكل ني","الاكل فاسد","طعم الاكل","ريحة الاكل","الصحن","الكاسات","الطاولة","حساسية الطعام",
+"كمية الاكل","الطلب غلط","تأخر الاكل","البوفيه فاضي","فاتورة المطعم"
+],
+"Housekeeping": [
+"room cleaning","dirty room","unclean room","housekeeping","bathroom cleaning","dirty bathroom",
+"dirty toilet","dirty floor","dust","dirty mirror","dirty sink","towels","bath towel","bedsheet",
+"pillowcase","blanket","pillow","toiletries","soap","shampoo","toilet paper","tissue","trash bin",
+"bad smell","stained sheet","hair on floor","insects in room","cockroach","mosquito","room not cleaned",
+"تنظيف الغرفة","نظافة الغرفة","الغرفة وسخة","الغرفة متسخة","الغرفة مو نظيفة","الحمام وسخ",
+"دورة المياه وسخة","الارضية وسخة","الغبار","المراية وسخة","المغسلة وسخة","المناشف","الفوط",
+"الشراشف","الملايات","المخدة","البطانية","الصابون","الشامبو","ورق الحمام","المناديل",
+"سلة الزبالة","ريحة الغرفة","بقع على الشراشف","شعر في الحمام","حشرات في الغرفة","صراصير"
+],
+"Maintenance": [
+"maintenance","repair","broken","not working","malfunction","air conditioning","air conditioner",
+"aircon","ac not cooling","weak ac","hot air","heater","electricity","power outage","socket",
+"light","lamp","water leak","plumbing","blocked drain","faucet","shower","hot water",
+"toilet flush","broken door","door lock","broken window","furniture","refrigerator","television",
+"remote control","curtain","المكيف","التكييف","المكيف خربان","المكيف ما يبرد","المكيف ما يشتغل",
+"هواء حار","الغرفة حارة","الكهرباء","انقطاع الكهرباء","فيش الكهرباء","اللمبة","النور",
+"تسريب ماء","تهريب موية","ماسورة","السباكة","البلاعة","الحنفية","الدش","الشاور","الماء الحار",
+"السيفون","المرحاض","الباب ما يقفل","قفل الباب","الشباك","الاثاث مكسور","الثلاجة","التلفزيون",
+"الريموت","الستارة","عطل","خربان","مكسور","يحتاج اصلاح"
+],
+"Reception": [
+"reception","front desk","receptionist","check in","check out","early check in","late check out",
+"waiting at reception","long queue","room key","key card","billing","invoice","payment","refund",
+"deposit","extra charge","wrong charge","receipt","cashier","credit card","registration",
+"room assignment","wrong room","room not ready","reception staff","تسجيل الدخول","تسجيل الخروج",
+"الاستقبال","موظف الاستقبال","كاونتر الاستقبال","دخول مبكر","خروج متأخر","انتظار الاستقبال",
+"الطابور","مفتاح الغرفة","بطاقة الغرفة","الفاتورة","الحساب","الدفع","استرجاع المبلغ","التأمين",
+"مبلغ اضافي","خصم مبلغ","الحساب غلط","ايصال الدفع","الكاشير","بطاقة البنك","تسجيل البيانات",
+"اعطوني غرفة غلط","الغرفة مو جاهزة","خدمة الاستقبال","تعامل الاستقبال"
+],
+"Room Service": [
+"room service","in room dining","room order","order to room","deliver to room","food delivery",
+"room delivery","late room service","missing room order","wrong room order","incomplete order",
+"cold room order","water request","ice request","coffee request","tea request","cutlery request",
+"plate request","extra bed request","room supplies","delivery staff","order not delivered",
+"الإشراف الداخلي","خدمة الغرف","طلب للغرفة","طلبات الغرفة","توصيل للغرفة","توصيل الطلب للغرفة",
+"اطلب للغرفة","ابي اطلب للغرفة","ابغى اطلب للغرفة","طلب اكل للغرفة","طلب طعام للغرفة",
+"طلب مشروب للغرفة","الطلب ما وصل","الطلب ما وصلني","الطلب ما جاني","الطلب تأخر","الطلب تاخر",
+"الطلب ناقص","ناقص من الطلب","الطلب غلط","وصلني طلب غلط","الاكل وصل بارد","توصيل متأخر",
+"ابغى موية للغرفة","ابغى ثلج","ابغى قهوة للغرفة","ابغى شاي للغرفة","ابغى صحون","ابغى ملاعق",
+"ابغى سرير اضافي","مستلزمات الغرفة","موظف التوصيل","ما نفذوا طلبي"
+],
+"Telephone and Central": [
+"operator","telephone operator","hotel operator","call operator","operator service","telephone",
+"room phone","hotel phone","phone line","landline","phone not working","cannot call","no dial tone",
+"busy line","call center","switchboard","extension","transfer call","wrong extension","call disconnected",
+"dropped call","no answer","operator not answering","wake up call","morning call","incoming call",
+"outgoing call","call forwarding","السنترال","الأوبريتر","الاوبريتر","المشغل","موظف السنترال",
+"موظفة السنترال","الاتصال","المكالمات","الهاتف","التلفون","هاتف الغرفة","تلفون الغرفة",
+"الهاتف لا يعمل","التلفون ما يشتغل","ما اقدر اتصل","ما اقدر اكلم","الخط مشغول","ما فيه نغمة",
+"تحويل المكالمة","تحويل الاتصال","تحويلة","المكالمة تفصل","الاتصال ينقطع","ما احد يرد",
+"ما يردون على الهاتف","السنترال ما يرد","الأوبريتر ما يرد","الهاتف يرن بدون رد",
+"مكالمة ايقاظ","مكالمة صباحية","اتصال دولي","اتصال داخلي","خدمة الهاتف"
+],
+"Bell Desk": [
+"bell desk","bell boy","bellman","porter","luggage","baggage","suitcase","bags","baggage delivery",
+"luggage delivery","luggage collection","luggage storage","carry luggage","carry bags","lost luggage",
+"missing luggage","damaged luggage","luggage trolley","baggage cart","porter service",
+"الحقائب","الشنط","الشنطة","شنط السفر","العفش","الأمتعة","حمل الحقائب","حمل الشنط","نقل الشنط",
+"توصيل الشنط","توصيل الحقائب","استلام الشنط","استلام الحقائب","تخزين الحقائب","حفظ الشنط",
+"عامل الحقائب","موظف الحقائب","موظف حمل الحقائب","عربة الشنط","عربة الحقائب","شنطتي ضاعت",
+"الشنطة مفقودة","الحقائب مفقودة","الشنطة انكسرت","الشنط تأخرت","ما وصلوا الشنط",
+"مساعدة في حمل الشنط","خدمة حمل الأمتعة"
+],
+"Security": [
+"security","security guard","theft","stolen","stealing","robbery","missing belongings","harassment",
+"threat","threatening","fight","assault","verbal abuse","violence","unsafe","safety concern",
+"suspicious person","unauthorized entry","intruder","privacy violation","vandalism","disturbance",
+"سرقة","انسرق","مسروق","انسرقت","سرقوا","مفقودات","اغراضي ضاعت","تحرش","مضايقة","مضايقات",
+"تهديد","هددني","شجار","مضاربة","اعتداء","ضرب","عنف","إساءة لفظية","شخص غريب","شخص مشبوه",
+"دخول بدون اذن","انتهاك الخصوصية","تخريب","ازعاج","مشكلة أمنية","حارس الأمن","رجال الأمن",
+"السلامة","غير آمن","مو آمن","خطر","حريق","دخان","حادث أمني","سلامتي"
+],
+"Laundry": [
+"laundry","laundry service","washing clothes","wash clothes","dry cleaning","ironing","pressing clothes",
+"clothes cleaning","laundry bag","laundry collection","laundry delivery","laundry delay","late laundry",
+"missing clothes","lost clothes","damaged clothes","stained clothes","shrunk clothes","wrong clothes returned",
+"clothes not returned","laundry price","laundry bill","المغسلة","المغسله","الغسيل","غسيل الملابس",
+"غسيل الثياب","غسيل ملابسي","كي الملابس","كوي الملابس","كوي الثياب","تنظيف الملابس","تنظيف الثياب",
+"مغسلة الفندق","كيس الغسيل","استلام الغسيل","توصيل الغسيل","تأخر الغسيل","تاخر الغسيل",
+"الملابس تأخرت","ملابسي ضاعت","ملابس ضاعت","الثوب ضاع","الملابس مفقودة","الملابس تالفة",
+"ملابسي خربت","الملابس انكمشت","بقع في الملابس","بقعة على الثوب","رجعوا ملابس غلط",
+"ملابسي ما رجعت","ما رجعوا الملابس","سعر الغسيل","فاتورة المغسلة","كوي البدلة"
+],
+"Information Technology": [
+"information technology","it support","technical support","wifi","wi-fi","wireless","internet","network",
+"connection","connectivity","slow internet","no internet","internet not working","wifi not working",
+"wifi password","weak signal","router","modem","computer","laptop","printer","scanner","system error",
+"software","application","app","login issue","password reset","email issue","server","database","website",
+"الواي فاي","الوايفاي","واي فاي","الإنترنت","الانترنت","النت","الشبكة","الشبكه","الشبكة ضعيفة",
+"النت ضعيف","النت بطيء","النت يفصل","النت فاصل","ما فيه انترنت","ما عندي نت","الواي فاي ما يشتغل",
+"كلمة مرور الواي فاي","باسورد الواي فاي","الاشارة ضعيفة","الراوتر","المودم","الكمبيوتر","اللابتوب",
+"الطابعة","الماسح الضوئي","النظام","مشكلة في النظام","مشكلة تقنية","الدعم الفني","التطبيق",
+"تسجيل الدخول للنظام","كلمة المرور","البريد الإلكتروني","السيرفر","قاعدة البيانات","الموقع الإلكتروني"
+],
+"Parking": [
+"parking","car park","parking lot","parking space","parking spot","valet","valet parking","car valet",
+"vehicle","car retrieval","car delivery","car key","parking ticket","parking fee","parking charge",
+"full parking","no parking","blocked parking","double parked","car damage","vehicle damage","car scratch",
+"parking attendant","garage","مواقف","المواقف","مواقف السيارات","موقف السيارة","موقف سيارتي",
+"الفاليه","خدمة الفاليه","صف السيارات","ركن السيارة","استلام السيارة","تسليم السيارة","تأخير السيارة",
+"مفتاح السيارة","تذكرة المواقف","رسوم المواقف","سعر المواقف","المواقف ممتلئة","المواقف فل",
+"ما فيه موقف","ما لقيت موقف","الموقف محجوز","السيارة محجوبة","السيارة انخدشت","خدش السيارة",
+"موظف المواقف","عامل المواقف","الكراج","القبو","مواقف الفندق","مواقف النزلاء"
+],
+"Guest Relations": [
+"guest relations","guest experience","customer service","customer care","guest complaint","general complaint",
+"bad experience","poor experience","unhappy guest","dissatisfied","dissatisfaction","not satisfied",
+"unprofessional","rude staff","staff attitude","staff behavior","poor service","bad service","compensation",
+"apology","manager request","speak to manager","complaint escalation","service recovery","guest feedback",
+"تجربة سيئة","تجربتي سيئة","تجربه سيئه","غير راضي","غير راضية","مو راضي","مو راضية","ماني راضي",
+"ماني راضية","عدم رضا","سوء التعامل","تعامل الموظفين","أسلوب الموظف","اسلوب الموظف",
+"الموظف غير محترم","الموظفة غير محترمة","خدمة سيئة","الخدمة سيئة","معاملة سيئة","أبغى المدير",
+"ابي المدير","ابغى اكلم المدير","ابي اكلم المدير","تعويض","اعتذار","شكوى عامة","ملاحظة على الفندق",
+"ملاحظات النزلاء","اقتراح","تقييم سلبي","غير مبسوط","مو مبسوط","ما انبسطت"
+],
+"Reservations": [
+"reservation","reservations","booking","book a room","room booking","hotel booking","booking confirmation",
+"booking reference","booking number","booking date","booking change","change reservation","modify booking",
+"cancel booking","booking cancellation","cancellation fee","double booking","duplicate booking","overbooking",
+"room availability","availability","sold out","online booking","wrong booking","wrong date","wrong room type",
+"wrong guest name","booking price","reservation not found","booking not confirmed",
+"حجز","الحجز","حجوزات","حجز غرفة","حجز غرف","حجز فندق","تأكيد الحجز","تاكيد الحجز","رقم الحجز",
+"مرجع الحجز","تاريخ الحجز","تعديل الحجز","تغيير الحجز","تغيير موعد الحجز","الغاء الحجز",
+"إلغاء الحجز","رسوم الإلغاء","حجز مكرر","حجز مزدوج","حجز زائد","توفر الغرف","الغرف متاحة",
+"ما فيه غرف","الحجز اونلاين","الحجز عن طريق الموقع","الحجز عن طريق التطبيق","الحجز غلط","تاريخ غلط",
+"نوع الغرفة غلط","الاسم في الحجز غلط","سعر الحجز","قيمة الحجز","الحجز مو موجود","الحجز غير مؤكد",
+"ما وصلني تأكيد الحجز","تعديل تاريخ الحجز"
+],
+"Public Areas": [
+"public area","public areas","lobby","hotel lobby","corridor","hallway","elevator","lift","stairs",
+"staircase","public bathroom","public toilet","public restroom","waiting area","entrance","hotel entrance",
+"common area","shared area","public facilities","public seating","lobby furniture","public carpet",
+"public lighting","public cleanliness","prayer area","prayer room","اللوبي","البهو","الردهة","الممر",
+"الممرات","المصعد","الاسانسير","السلم","الدرج","دورات المياه العامة","دورة المياه العامة",
+"حمامات عامة","دورات المياه","منطقة الانتظار","مدخل الفندق","المدخل","صالة الاستقبال",
+"المناطق المشتركة","المرافق العامة","المرافق العامه","الجلسات العامة","كنب اللوبي","أرضية اللوبي",
+"سجاد الممر","إضاءة الممر","ريحة اللوبي","نظافة الأماكن العامة","نظافة الممرات","مصلى الفندق",
+"مكان الصلاة","منطقة الصلاة","الممر وسخ","المصعد متسخ","اللوبي غير نظيف","الحمام العام وسخ"
+],
+"Other Services": [
+"other service","miscellaneous","general service","unlisted service","service not listed",
+"unknown service","other issue","other request","general inquiry","general question",
+"خدمات أخرى","خدمات اخرى","خدمة أخرى","خدمة اخرى","خدمة غير موجودة","قسم آخر","قسم اخر",
+"طلب عام","استفسار عام","مشكلة عامة","خدمة غير محددة"
+]
+}
+
+# Expand each department to at least 100 phrase variants from its seed list.
+EN_TEMPLATES = [
+    "problem with {x}", "issue with {x}", "{x} is not working",
+    "{x} does not work", "complaint about {x}", "request for {x}",
+    "need help with {x}"
+]
+AR_TEMPLATES = [
+    "مشكلة في {x}", "مشكله في {x}", "عندي مشكلة في {x}",
+    "عندي مشكله في {x}", "فيه مشكلة في {x}", "ابغى {x}", "ابي {x}"
+]
+
+def build_keyword_library():
+    result = {}
+    for department, seeds in SEEDS.items():
+        phrases = set()
+        for seed in seeds:
+            base = normalize_text(seed)
+            if not base:
+                continue
+            phrases.add(base)
+            # Generate natural-language variants for short seed phrases.
+            if len(base.split()) <= 3:
+                templates = EN_TEMPLATES if re.search(r"[a-z]", base) else AR_TEMPLATES
+                for template in templates:
+                    phrases.add(normalize_text(template.format(x=base)))
+        result[department] = phrases
+    return result
+
+DEPARTMENT_KEYWORDS = build_keyword_library()
+
+# Extra high-confidence phrases receive a larger score.
+STRONG_PHRASES = {
+    "Food and Beverage": ["food poisoning", "food allergy", "empty buffet",
+        "الاكل بارد", "الاكل فاسد", "بوفيه الفندق", "مطعم الفندق"],
+    "Housekeeping": ["room not cleaned", "dirty bathroom", "bed sheets",
+        "الغرفة مو نظيفة", "الغرفة ما تنظفت", "تنظيف الغرفة", "بق الفراش"],
+    "Maintenance": ["air conditioning", "power outage", "water leak",
+        "المكيف ما يبرد", "المكيف ما يشتغل", "انقطاع الكهرباء", "تسريب ماء"],
+    "Reception": ["front desk", "check in", "check out", "wrong bill",
+        "تسجيل الدخول", "تسجيل الخروج", "كاونتر الاستقبال"],
+    "Room Service": ["in room dining", "order to room", "room service",
+        "الطلب ما وصل", "توصيل الطلب للغرفة", "طلب للغرفة"],
+    "Telephone and Central": ["telephone operator", "hotel operator",
+        "switchboard", "call transfer", "موظف السنترال", "الأوبريتر",
+        "تحويل المكالمة", "الهاتف لا يعمل"],
+    "Bell Desk": ["luggage delivery", "baggage storage", "bell desk",
+        "حمل الحقائب", "توصيل الشنط", "تخزين الحقائب"],
+    "Security": ["unauthorized entry", "privacy violation", "theft",
+        "دخول بدون اذن", "انتهاك الخصوصية", "سرقة", "تحرش"],
+    "Laundry": ["dry cleaning", "clothes not returned", "laundry service",
+        "غسيل الملابس", "كي الملابس", "الملابس ضاعت"],
+    "Information Technology": ["wifi not working", "internet not working",
+        "network issue", "الواي فاي ما يشتغل", "ما فيه انترنت", "النت ضعيف"],
+    "Parking": ["valet parking", "parking space", "car retrieval",
+        "مواقف السيارات", "خدمة الفاليه", "ما لقيت موقف"],
+    "Guest Relations": ["speak to manager", "bad experience", "poor service",
+        "ابغى اكلم المدير", "تجربة سيئة", "سوء التعامل"],
+    "Reservations": ["booking confirmation", "cancel booking", "change reservation",
+        "تأكيد الحجز", "الغاء الحجز", "تعديل الحجز"],
+    "Public Areas": ["hotel lobby", "public bathroom", "corridor",
+        "دورات المياه العامة", "نظافة الممرات", "مدخل الفندق", "اللوبي"],
+    "Other Services": []
+}
+
+def _contains_phrase(text, phrase):
+    phrase = normalize_text(phrase)
+    if not phrase:
+        return False
+    return re.search(r"(?<!\w)" + re.escape(phrase) + r"(?!\w)", text) is not None
 
 def get_department_scores(complaint):
-
-    normalized = normalize_text(clean_complaint(complaint))
-
-    scores = {}
+    text = normalize_text(clean_complaint(complaint))
+    scores = {d: 0.0 for d in DEPARTMENTS}
+    if not text:
+        return scores
 
     for department in DEPARTMENTS:
-
-        score = 0
-
-        keywords = DEPARTMENT_KEYWORDS.get(department, [])
-
-        for keyword in keywords:
-
-            normalized_keyword = normalize_text(keyword)
-
-            if not normalized_keyword:
-                continue
-
-            # Multi-word phrases receive stronger scores
-            if " " in normalized_keyword:
-
-                if normalized_keyword in normalized:
-                    score += 3
-
-            else:
-
-                # English words use word boundaries
-                if re.search(
-                    r"(?<!\w)" + re.escape(normalized_keyword) + r"(?!\w)",
-                    normalized
-                ):
-                    score += 1.5
-
-                # Arabic words can have attached prefixes/suffixes
-                elif re.search(
-                    re.escape(normalized_keyword),
-                    normalized
-                ):
-                    score += 1
-
-        scores[department] = score
-
+        for phrase in DEPARTMENT_KEYWORDS.get(department, set()):
+            if _contains_phrase(text, phrase):
+                words = len(phrase.split())
+                scores[department] += 3.0 if words >= 3 else 2.0 if words == 2 else 0.75
+        for phrase in STRONG_PHRASES.get(department, []):
+            if _contains_phrase(text, phrase):
+                scores[department] += 5.0
     return scores
 
-
 def classify_department(complaint, language="Arabic"):
-
     if not complaint or not str(complaint).strip():
         return NEEDS_REVIEW
 
     scores = get_department_scores(complaint)
-
-    ranked = sorted(
-        scores.items(),
-        key=lambda item: item[1],
-        reverse=True
-    )
-
+    ranked = sorted(scores.items(), key=lambda item: item[1], reverse=True)
     best_department, best_score = ranked[0]
     second_score = ranked[1][1]
 
-    # No meaningful keyword match
     if best_score < 1.5:
         return NEEDS_REVIEW
 
-    # If two departments have very similar scores,
-    # leave the complaint for manager review
-    if best_score - second_score < 1:
+    # Ambiguous complaints go to the manager rather than being guessed.
+    if second_score > 0 and (best_score - second_score) < 1.5:
         return NEEDS_REVIEW
 
     return best_department
 
-
-# =====================================================
-# COMPATIBILITY
-# =====================================================
-
 def analyze_complaint(complaint, language="Arabic"):
-
-    department = classify_department(
-        complaint,
-        language
-    )
-
-    return {
-        "department": department
-    }
-
+    return {"department": classify_department(complaint, language)}
 
 def start_worker(db_path=None):
+    # Compatibility with existing imports; no worker or external API is used.
     return None
