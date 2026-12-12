@@ -11,6 +11,8 @@ from supabase import create_client
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.worksheet.table import Table, TableStyleInfo
 
+from ai_service import classify_department, NEEDS_REVIEW
+
 # =====================================================
 # 1. APP SETTINGS
 # =====================================================
@@ -264,6 +266,68 @@ def load_complaints(client):
     return response.data or []
 
 
+def classify_unassigned_complaints(client, complaints):
+    """
+    Classify complaints that have no department or still need review.
+    This runs silently: no progress panel or automatic-classification section
+    is displayed in the manager dashboard.
+    """
+    changed = False
+
+    for complaint in complaints:
+        complaint_id = complaint.get("id")
+        raw_department = str(complaint.get("department") or "").strip()
+        normalized_department = normalize_department(raw_department)
+
+        if not complaint_id:
+            continue
+
+        if raw_department and normalized_department != NEEDS_REVIEW:
+            continue
+
+        try:
+            detected_department = classify_department(
+                complaint.get("complaint") or "",
+                complaint.get("language") or "Arabic"
+            )
+
+            if detected_department not in DEPARTMENTS:
+                detected_department = NEEDS_REVIEW
+
+            update_data = {
+                "department": detected_department,
+                "ai_status": "Completed",
+                "analysis_error": None
+            }
+            response = (
+                client.table("complaints")
+                .update(update_data)
+                .eq("id", complaint_id)
+                .execute()
+            )
+            if response.data:
+                changed = True
+
+        except Exception as error:
+            # Keep the complaint visible for manager correction if classification fails.
+            try:
+                client.table("complaints").update({
+                    "ai_status": "Failed",
+                    "analysis_error": str(error)[:500]
+                }).eq("id", complaint_id).execute()
+            except Exception:
+                pass
+
+    if changed:
+        try:
+            return client.table("complaints").select("*").order("id", desc=True).execute().data or []
+        except Exception:
+            pass
+
+    return complaints
+
+
+
 def save_complaint_status(client, complaint_id, selected_arabic_status):
     if selected_arabic_status not in STATUS_TO_DB:
         raise ValueError("الحالة المختارة غير صحيحة.")
@@ -419,18 +483,20 @@ def create_excel_report(complaints):
 
 def dashboard(client):
     show_logo()
-    st.markdown('<div class="hotel-title">AL SHOHADA HOTEL</div>', unsafe_allow_html=True)
+    st.markdown('<div class="hotel-title">فندق الشهداء</div>', unsafe_allow_html=True)
     st.markdown('<div class="hotel-subtitle">BY PALM RICH | MAKKAH</div>', unsafe_allow_html=True)
     st.markdown('<div class="page-title">لوحة تحكم المدير</div><div class="page-title-line"></div>', unsafe_allow_html=True)
 
-    st.sidebar.title("AL SHOHADA HOTEL")
+    st.sidebar.title("فندق الشهداء")
     st.sidebar.subheader("لوحة المدير")
     st.sidebar.divider()
     if st.sidebar.button("تحديث البيانات", use_container_width=True):
         st.rerun()
 
     try:
-        complaints = assign_display_numbers(load_complaints(client))
+        complaints = load_complaints(client)
+        complaints = classify_unassigned_complaints(client, complaints)
+        complaints = assign_display_numbers(complaints)
     except Exception as error:
         st.error("تعذر تحميل الشكاوي من Supabase.")
         st.caption(str(error))
@@ -601,6 +667,7 @@ def dashboard(client):
                     st.error("تعذر حفظ بعض التعديلات. يرجى التحقق من الاتصال وصلاحيات المدير.")
                     st.caption(str(error))
 
+        st.caption("يمكن تعديل حالة الشكوى وكتابة ملاحظات المدير مباشرة في الجدول، ثم الضغط على «حفظ التعديلات».")
 
 
 
