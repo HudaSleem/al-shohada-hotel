@@ -543,12 +543,12 @@ def login_page():
     )
 
     st.markdown(
-        '<div class="hotel-subtitle">بالم ريتش | مكة المكرمة</div>',
+        '<div class="hotel-subtitle">PALM RICH | MAKKAH</div>',
         unsafe_allow_html=True
     )
 
     st.markdown(
-        '<div class="page-title">Manager Login | تسجيل دخول المدير</div>',
+        '<div class="page-title">تسجيل الدخول إلى لوحة التحكم</div>',
         unsafe_allow_html=True
     )
 
@@ -561,19 +561,19 @@ def login_page():
 
     with center:
         email = st.text_input(
-            "Email | البريد الإلكتروني",
-            placeholder="أدخلي البريد الإلكتروني"
+            "البريد الإلكتروني",
+            placeholder="يرجى إدخال البريد الإلكتروني"
         )
 
         password = st.text_input(
-            "Password | كلمة المرور",
+            "كلمة المرور",
             type="password",
-            placeholder="أدخلي كلمة المرور"
+            placeholder="يرجى إدخال كلمة المرور"
         )
 
         if st.button("تسجيل الدخول", use_container_width=True):
             if not email.strip() or not password:
-                st.warning("فضلاً أدخلي البريد الإلكتروني وكلمة المرور.")
+                st.warning("يرجى إدخال البريد الإلكتروني وكلمة المرور.")
                 return
 
             try:
@@ -599,7 +599,7 @@ def login_page():
 
             except Exception as error:
                 st.error(
-                    "تعذر تسجيل الدخول. تأكدي من البريد الإلكتروني وكلمة المرور."
+                    "تعذر تسجيل الدخول. يرجى التحقق من البريد الإلكتروني وكلمة المرور."
                 )
                 st.caption(str(error))
 
@@ -1054,7 +1054,7 @@ def dashboard(client):
     )
 
     st.markdown(
-        '<div class="hotel-subtitle">بالم ريتش | مكة المكرمة</div>',
+        '<div class="hotel-subtitle">PALM RICH | MAKKAH</div>',
         unsafe_allow_html=True
     )
 
@@ -1253,7 +1253,7 @@ def dashboard(client):
 
     search = st.text_input(
         "البحث",
-        placeholder="ابحثي بالاسم أو رقم الغرفة أو الجوال أو نص الشكوى..."
+        placeholder="البحث بالاسم أو رقم الغرفة أو الجوال أو نص الشكوى..."
     )
 
     available_departments = sorted({
@@ -1364,7 +1364,7 @@ def dashboard(client):
         }
 
         selected_complaint_label = st.selectbox(
-            "اختاري رقم الشكوى",
+            "اختر رقم الشكوى",
             list(complaint_options.keys()),
             index=0,
             key="selected_complaint_details"
@@ -1447,7 +1447,7 @@ def dashboard(client):
         current_index = department_options.index(current_department)
 
         selected_department_to_save = st.selectbox(
-            "اختاري القسم الصحيح",
+            "اختر القسم الصحيح",
             department_options,
             index=current_index,
             format_func=lambda value: (
@@ -1464,7 +1464,7 @@ def dashboard(client):
             use_container_width=True
         ):
             if selected_department_to_save == NEEDS_REVIEW:
-                st.warning("اختاري قسمًا من القائمة قبل الحفظ.")
+                st.warning("يرجى اختيار قسم من القائمة قبل الحفظ.")
             else:
                 try:
                     save_department_correction(
