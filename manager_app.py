@@ -680,7 +680,13 @@ def analyze_pending_complaints(client, complaints):
         if not database_id:
             continue
 
-        if not is_pending_ai(complaint):
+        department_value = normalize_department(complaint.get("department"))
+        needs_reclassification = (
+            is_pending_ai(complaint)
+            or department_value == NEEDS_REVIEW
+            or str(complaint.get("department") or "").strip() == "بانتظار تحديد القسم"
+        )
+        if not needs_reclassification:
             continue
 
         if database_id in attempted_ids:
