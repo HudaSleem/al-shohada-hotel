@@ -258,6 +258,26 @@ hr {
         margin-top: 25px;
     }
 }
+/* Hide Streamlit header and toolbar */
+header[data-testid="stHeader"],
+[data-testid="stToolbar"],
+[data-testid="stDecoration"],
+#MainMenu {
+    display: none !important;
+}
+
+/* Hide Streamlit footer and branding */
+footer,
+[data-testid="stStatusWidget"],
+.viewerBadge_container__1QSob,
+.stDeployButton {
+    display: none !important;
+}
+
+/* Remove extra top space */
+.block-container {
+    padding-top: 1rem !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
