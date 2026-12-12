@@ -3,7 +3,6 @@ import re
 import json
 import time
 import streamlit as st
-
 from google import genai
 
 
@@ -82,6 +81,65 @@ def clean_complaint(text):
 
 
 # =====================================================
+# JSON RESPONSE PARSER
+# =====================================================
+
+def parse_department_response(response):
+
+    # Try structured response first
+    parsed = getattr(response, "parsed", None)
+
+    if isinstance(parsed, dict):
+        department = parsed.get("department")
+        if department in DEPARTMENTS:
+            return department
+
+    # Read normal text response
+    raw_text = getattr(response, "text", None)
+
+    if not raw_text or not str(raw_text).strip():
+        raise ValueError("Gemini returned an empty response.")
+
+    raw_text = str(raw_text).strip()
+
+    # Remove Markdown code fences if present
+    raw_text = re.sub(
+        r"^```(?:json)?\s*",
+        "",
+        raw_text,
+        flags=re.IGNORECASE
+    )
+
+    raw_text = re.sub(
+        r"\s*```$",
+        "",
+        raw_text
+    ).strip()
+
+    # Extract JSON object if extra text exists
+    start = raw_text.find("{")
+    end = raw_text.rfind("}")
+
+    if start == -1 or end == -1 or end < start:
+        raise ValueError(
+            "Gemini response does not contain a complete JSON object."
+        )
+
+    json_text = raw_text[start:end + 1]
+
+    result = json.loads(json_text)
+
+    department = result.get("department")
+
+    if department not in DEPARTMENTS:
+        raise ValueError(
+            f"Invalid department returned: {department}"
+        )
+
+    return department
+
+
+# =====================================================
 # DEPARTMENT CLASSIFICATION
 # =====================================================
 
@@ -113,71 +171,48 @@ def classify_department(complaint, language="Arabic"):
     }
 
     prompt = f"""
-You are a hotel complaint department classification assistant
-for Al Shohada Hotel in Makkah.
+You classify hotel complaints for Al Shohada Hotel in Makkah.
 
-Your ONLY task is to identify the single most suitable
-hotel department responsible for the main complaint.
+Your ONLY task is to select the single most suitable department.
 
 Understand Arabic, Saudi Arabic dialect, and English.
 
-Return ONLY valid JSON with one field:
-department
+Return exactly one JSON object:
+{{"department": "Department Name"}}
 
-The department MUST be exactly one of these English names:
+Choose exactly one department from this list:
 
 {json.dumps(DEPARTMENTS, ensure_ascii=False)}
 
-Department guidance:
+Guidance:
 
 - Maintenance: Air conditioning, electricity, plumbing,
-  broken equipment and technical repairs.
-
+  broken equipment and repairs.
 - Food and Beverage: Restaurant, buffet, food quality,
   meals and drinks.
-
 - Room Service: Food or other orders delivered to guest rooms.
-
-- Housekeeping: Room cleaning, towels, bedding,
-  and room cleanliness.
-
-- Reception: Check-in, check-out, billing,
-  and reception desk service.
-
-- Reservations: Bookings, cancellations,
-  and booking changes.
-
-- Security: Theft, threats, harassment,
-  and safety concerns.
-
+- Housekeeping: Room cleaning, towels, bedding and cleanliness.
+- Reception: Check-in, check-out, billing and reception desk.
+- Reservations: Bookings, cancellations and booking changes.
+- Security: Theft, threats, harassment and safety concerns.
 - Laundry: Washing, ironing, damaged or missing clothes.
-
-- Information Technology: Wi-Fi, internet,
-  and network problems.
-
-- Telephone and Central: Hotel telephone,
-  calls and telephone services.
-
+- Information Technology: Wi-Fi, internet and network problems.
+- Telephone and Central: Hotel telephone and calls.
 - Bell Desk: Luggage handling and baggage delivery.
-
 - Parking: Parking spaces and valet services.
-
-- Guest Relations: General dissatisfaction or staff
-  complaints that do not belong to a more specific department.
-
+- Guest Relations: General dissatisfaction not belonging
+  to a more specific department.
 - Public Areas: Lobby, corridors and public facilities.
-
-- Other Services: Issues that do not fit any department.
+- Other Services: Issues that do not fit another department.
 
 Rules:
-1. Choose only ONE department.
-2. Choose the department responsible for the main issue.
-3. Do not classify priority or urgency.
-4. Do not analyze emotions or sentiment.
-5. Do not provide summaries or recommendations.
-6. Do not invent details.
-7. Never return any personal information.
-8. If the complaint is unclear, choose Other Services.
+1. Select only ONE department.
+2. Do not classify priority or urgency.
+3. Do not analyze sentiment.
+4. Do not provide summaries or recommendations.
+5. Do not invent details.
+6. If unclear, choose Other Services.
+7. Return valid JSON only.
 
 Complaint language: {language}
 
@@ -187,7 +222,7 @@ Complaint:
 
     last_error = None
 
-    # 4 محاولات إجمالاً عند الأخطاء المؤقتة
+    # Four attempts, including malformed or empty responses
     for attempt in range(4):
 
         try:
@@ -199,23 +234,11 @@ Complaint:
                     "response_mime_type": "application/json",
                     "response_schema": schema,
                     "temperature": 0.1,
-                    "max_output_tokens": 100
+                    "max_output_tokens": 150
                 }
             )
 
-            if not response.text:
-                raise ValueError(
-                    "Gemini returned an empty response."
-                )
-
-            result = json.loads(response.text)
-
-            department = result.get("department")
-
-            if department not in DEPARTMENTS:
-                raise ValueError(
-                    "Invalid department returned by AI."
-                )
+            department = parse_department_response(response)
 
             return department
 
@@ -224,7 +247,10 @@ Complaint:
             last_error = error
             error_text = str(error).lower()
 
-            temporary_error = any(
+            retryable = isinstance(
+                error,
+                (ValueError, json.JSONDecodeError)
+            ) or any(
                 marker in error_text
                 for marker in (
                     "503",
@@ -235,19 +261,19 @@ Complaint:
                     "500",
                     "502",
                     "504",
-                    "timeout"
+                    "timeout",
+                    "internal"
                 )
             )
 
-            if not temporary_error:
+            if not retryable:
                 raise
 
             if attempt < 3:
-                wait_seconds = 2 ** (attempt + 1)
-                time.sleep(wait_seconds)
+                time.sleep(2 ** (attempt + 1))
 
     raise RuntimeError(
-        f"Gemini failed after 4 attempts: {last_error}"
+        f"Department classification failed after 4 attempts: {last_error}"
     )
 
 
@@ -257,13 +283,11 @@ Complaint:
 
 def analyze_complaint(complaint, language="Arabic"):
 
-    department = classify_department(
-        complaint,
-        language
-    )
-
     return {
-        "department": department
+        "department": classify_department(
+            complaint,
+            language
+        )
     }
 
 
