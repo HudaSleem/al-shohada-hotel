@@ -320,70 +320,136 @@ def get_department_scores(complaint):
     return scores
 
 def classify_department(complaint, language="Arabic"):
+    """Rule-based bilingual hotel complaint classifier.
+
+    Specific phrases are evaluated before broad keywords. The classifier is
+    deliberately conservative when the wording does not identify a department.
     """
-    Context-first rules for common hotel complaints, followed by keyword scoring.
-    Explicit phrases take priority over isolated word matches.
-    """
-    normalized = normalize_text(clean_complaint(complaint))
-
-    # Common short requests and complaints should be classified directly.
-    quick_rules = [
-        (["ابغى اغير حجزي", "ابي اغير حجزي", "ابغى اعدل حجزي",
-          "ابي اعدل حجزي", "تغيير الحجز", "تعديل الحجز",
-          "change my booking", "change my reservation", "modify my booking"], "Reservations"),
-        (["الغرفة مو نظيفة", "الغرفه مو نظيفه", "الغرفة وسخة",
-          "الغرفه وسخه", "تنظيف الغرفة", "room is dirty",
-          "room is not clean"], "Housekeeping"),
-        (["المكيف حار", "الغرفة حارة", "الغرفه حاره",
-          "المكيف ما يبرد", "ac is hot", "ac not cooling"], "Maintenance"),
-        (["الاكل بارد", "الأكل بارد", "الطعام بارد",
-          "الاكل مو طازج", "food is cold", "cold food"], "Food and Beverage"),
-        (["الخدمة سيئة", "الخدمه سيئه", "سوء التعامل",
-          "تعامل الموظف سيء", "bad service", "poor service"], "Guest Relations"),
-        (["النت ضعيف", "الواي فاي ضعيف", "الانترنت ضعيف",
-          "wifi is slow", "internet is slow"], "Information Technology"),
-        (["الشنط ما وصلت", "الشنطة ما وصلت", "الحقائب ما وصلت",
-          "luggage has not arrived", "bags not delivered"], "Bell Desk"),
-        (["المناشف ناقصة", "ما فيه مناشف", "ابغى مناشف",
-          "need towels", "missing towels"], "Housekeeping"),
-        (["ابغى موية للغرفة", "ابي موية للغرفة",
-          "ابغى ثلج للغرفة", "need water in my room",
-          "need ice in my room"], "Room Service"),
-    ]
-    for phrases, department in quick_rules:
-        if any(_contains_phrase(normalized, phrase) for phrase in phrases):
-            return department
-
-    # Guest dissatisfaction with the room view is a guest-relations issue,
-    # unless the complaint explicitly reports a physical fault or obstruction.
-    view_dissatisfaction = [
-        "اطلاله الغرفه", "اطلالة الغرفة", "اطلالتها مو عاجبتني",
-        "اطلاله مو عاجبتني", "الاطلاله مو عاجبتني",
-        "المنظر مو عاجبني", "المنظر ما عجبني",
-        "الفيو مو عاجبني", "الفيو ما عجبني",
-        "الغرفه اطلالتها", "الغرفة اطلالتها",
-        "room view", "bad view", "poor view", "view is not good",
-        "i do not like the view", "i don't like the view",
-        "unhappy with the view"
-    ]
-    if any(_contains_phrase(normalized, phrase) for phrase in view_dissatisfaction):
-        return "Guest Relations"
-
-    if not complaint or not str(complaint).strip():
+    text = normalize_text(clean_complaint(complaint))
+    if not text:
         return NEEDS_REVIEW
 
-    scores = get_department_scores(complaint)
+    # Exact/high-confidence expressions. Keep these specific to avoid overlap.
+    rules = [
+        ("Reservations", [
+            "ابغى اغير حجزي", "ابي اغير حجزي", "ابغى اعدل حجزي", "ابي اعدل حجزي",
+            "تغيير الحجز", "تعديل الحجز", "الغاء الحجز", "الغاء حجزي", "تأكيد الحجز",
+            "حجز غرفة", "حجزي غير موجود", "موعد الحجز", "change my booking",
+            "change my reservation", "modify my booking", "cancel my booking",
+            "booking confirmation", "reservation date", "wrong booking date"
+        ]),
+        ("Housekeeping", [
+            "الغرفة مو نظيفة", "الغرفه مو نظيفه", "الغرفة وسخة", "الغرفه وسخه",
+            "الغرفة متسخة", "الحمام مو نظيف", "الحمام وسخ", "دورة المياه وسخة",
+            "الغرفة فيها ريحة", "ريحة الغرفة", "الغرفة ريحتها", "الغبار في الغرفة",
+            "المناشف ناقصة", "ما فيه مناشف", "ابغى مناشف", "ابغى مخدة", "ابي مخدة",
+            "ابغى بطانية", "الشراشف وسخة", "تنظيف الغرفة", "الغرفة ما تنظفت",
+            "room is dirty", "room is not clean", "dirty bathroom", "room smells",
+            "need a pillow", "need towels", "missing towels", "room was not cleaned"
+        ]),
+        ("Maintenance", [
+            "المكيف حار", "المكيف ما يبرد", "المكيف ما يشتغل", "المكيف خربان",
+            "التكييف خربان", "الغرفة حارة", "الغرفة بارده مرة", "الكهرباء مقطوعة",
+            "النور ما يشتغل", "اللمبة خربانة", "فيه تسريب موية", "فيه تسريب ماء",
+            "الموية ما تنزل", "السيفون خربان", "الباب ما يقفل", "القفل خربان",
+            "التلفزيون ما يشتغل", "الريموت ما يشتغل", "الثلاجة ما تبرد",
+            "ac is not cooling", "air conditioner is broken", "power is out",
+            "water is leaking", "toilet is blocked", "door lock is broken"
+        ]),
+        ("Food and Beverage", [
+            "الاكل بارد", "الأكل بارد", "الطعام بارد", "الاكل فاسد", "الاكل ني",
+            "الطعام مو طازج", "طعم الاكل سيء", "ريحة الاكل", "المطعم وسخ",
+            "البوفيه فاضي", "البوفيه بارد", "جودة الاكل", "الطلب من المطعم",
+            "food is cold", "cold food", "food is spoiled", "raw food",
+            "bad taste", "restaurant is dirty", "empty buffet", "food quality"
+        ]),
+        ("Room Service", [
+            "طلب للغرفة", "طلبات الغرفة", "توصيل للغرفة", "توصيل الطلب للغرفة",
+            "طلبت اكل للغرفة", "طلبت طعام للغرفة", "طلبت فطور للغرفة",
+            "طلبت عشاء للغرفة", "الطلب ما وصل للغرفة", "الطلب ما وصلني للغرفة",
+            "ابغى موية للغرفة", "ابي موية للغرفة", "ابغى ثلج للغرفة",
+            "ابغى قهوة للغرفة", "ابغى شاي للغرفة", "ابغى صحون للغرفة",
+            "room service", "in room dining", "deliver my order to the room",
+            "order to my room", "food delivery to room", "need water in my room"
+        ]),
+        ("Bell Desk", [
+            "الشنط ما وصلت", "الشنطة ما وصلت", "الحقائب ما وصلت", "ما وصلت شنطي",
+            "وين الشنط", "ابغى احد يجيب الشنط", "جيبوا الشنط للغرفة",
+            "نقل الشنط", "حمل الشنط", "توصيل الحقائب", "الشنطة ضاعت",
+            "luggage has not arrived", "bags not delivered", "bring my luggage",
+            "carry my bags", "lost luggage", "luggage delivery"
+        ]),
+        ("Information Technology", [
+            "النت ضعيف", "الواي فاي ضعيف", "الانترنت ضعيف", "ما فيه انترنت",
+            "الواي فاي ما يشتغل", "النت يفصل", "النت بطيء", "كلمة مرور الواي فاي",
+            "wifi is slow", "wifi is not working", "no internet", "internet is slow",
+            "internet connection", "wifi password"
+        ]),
+        ("Laundry", [
+            "غسيل الملابس", "المغسلة تأخرت", "ملابسي ضاعت", "ملابسي ما رجعت",
+            "الملابس ما رجعت", "كوي الملابس", "كي الملابس", "بقع على ملابسي",
+            "laundry service", "dry cleaning", "wash my clothes", "clothes not returned",
+            "my clothes are missing", "ironing service"
+        ]),
+        ("Parking", [
+            "ما لقيت موقف", "ما فيه موقف", "مواقف السيارات", "خدمة الفاليه",
+            "السيارة تأخرت", "استلام السيارة", "مفتاح السيارة", "موقف سيارتي",
+            "valet parking", "parking space", "car retrieval", "no parking space"
+        ]),
+        ("Telephone and Central", [
+            "السنترال ما يرد", "الأوبريتر ما يرد", "الهاتف ما يشتغل",
+            "تلفون الغرفة ما يشتغل", "ما اقدر اتصل من الغرفة", "تحويل المكالمة",
+            "operator is not answering", "room phone is not working", "telephone line",
+            "call transfer", "wake up call"
+        ]),
+        ("Public Areas", [
+            "اللوبي وسخ", "اللوبي مو نظيف", "الممر وسخ", "الممرات وسخة",
+            "المصعد وسخ", "دورات المياه العامة", "الحمام العام وسخ",
+            "مدخل الفندق وسخ", "نظافة المرافق العامة", "public bathroom",
+            "hotel lobby is dirty", "corridor is dirty", "elevator is dirty"
+        ]),
+        ("Security", [
+            "تعرضت للسرقة", "انسرقت اغراضي", "اغراضي انسرقت", "انسرقت شنطتي", "شنطتي انسرقت", "سرقوا شنطتي", "فيه شخص غريب بالغرفة",
+            "دخول بدون اذن", "تحرش", "تهديد", "اعتداء", "مشكلة امنية",
+            "someone stole", "my belongings were stolen", "unauthorized entry",
+            "harassment", "threatened", "assault", "security issue"
+        ]),
+        ("Reception", [
+            "موظف الاستقبال", "الاستقبال ما يرد", "انتظار عند الاستقبال",
+            "مفتاح الغرفة ما يشتغل", "بطاقة الغرفة ما تشتغل", "تسجيل الدخول",
+            "تسجيل الخروج", "الفاتورة غلط", "خصموا مبلغ", "استرجاع المبلغ",
+            "check in", "check out", "front desk", "receptionist", "room key",
+            "wrong bill", "refund", "payment at reception"
+        ]),
+        ("Guest Relations", [
+            "الخدمة سيئة", "الخدمه سيئه", "سوء التعامل", "تعامل الموظف سيء",
+            "الموظف غير محترم", "ابغى اكلم المدير", "ابي اكلم المدير",
+            "ابغى المدير", "تجربة سيئة", "غير راضي عن الخدمة", "الاطلالة مو عاجبتني",
+            "الاطلاله مو عاجبتني", "الفيو مو عاجبني", "المنظر ما عجبني",
+            "bad service", "poor service", "rude staff", "speak to the manager",
+            "bad experience", "i do not like the view", "unhappy with the view"
+        ]),
+    ]
+
+    # Specific phrase wins before broad keyword scoring.
+    for department, phrases in rules:
+        if any(_contains_phrase(text, phrase) for phrase in phrases):
+            return department
+
+    # Broad but distinctive keywords. Generic words such as "service", "room",
+    # "food", "staff" and "request" are intentionally excluded.
+    scores = {d: 0 for d in DEPARTMENTS}
+    for department, phrases in rules:
+        for phrase in phrases:
+            normalized_phrase = normalize_text(phrase)
+            if len(normalized_phrase.split()) >= 2 and _contains_phrase(text, normalized_phrase):
+                scores[department] += 2 + len(normalized_phrase.split())
+
     ranked = sorted(scores.items(), key=lambda item: item[1], reverse=True)
     best_department, best_score = ranked[0]
     second_score = ranked[1][1]
-
-    # A single meaningful match is enough to classify a short complaint.
-    # Do not send ordinary complaints to the manager merely because two
-    # departments have close keyword scores; choose the strongest match.
-    # Only empty / genuinely unrecognizable text should require review.
-    if best_score <= 0:
+    if best_score == 0 or best_score == second_score:
         return NEEDS_REVIEW
-
     return best_department
 
 def analyze_complaint(complaint, language="Arabic"):
