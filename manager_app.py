@@ -551,6 +551,33 @@ def dashboard(client):
 
         st.caption("لتغيير الحالة: اضغط على خانة «حالة الشكوى» في صف الشكوى، وحدد الحالة المطلوبة، ثم اضغط «حفظ حالات الشكاوى».")
 
+
+
+        # معاينة مرفقات الشكاوى داخل سجل الشكاوى
+        complaints_with_images = [
+            item for item in filtered
+            if str(item.get("image_path") or "").strip()
+        ]
+
+        if complaints_with_images:
+            st.markdown("### معاينة صور الشكاوى")
+            st.caption("تظهر هنا الصور المرفقة بكل شكوى. اضغط على الصورة لعرضها بحجم أكبر.")
+            for image_complaint in complaints_with_images:
+                image_number = image_complaint.get("_display_number", image_complaint.get("id"))
+                image_guest = get_value(image_complaint, "guest_name", default="نزيل")
+                image_col, details_col = st.columns([1, 3], vertical_alignment="center")
+                with image_col:
+                    image_data = get_complaint_image(client, image_complaint.get("image_path"))
+                    if image_data is not None:
+                        st.image(image_data, caption=f"الشكوى رقم {image_number}", width=180)
+                    else:
+                        st.warning(f"تعذر تحميل صورة الشكوى رقم {image_number}.")
+                with details_col:
+                    st.markdown(f"**الشكوى رقم {image_number} — {image_guest}**")
+                    st.write(get_value(image_complaint, "complaint", default="لا يوجد نص للشكوى"))
+                    st.caption(f"القسم: {department_bilingual(image_complaint.get('department'))}")
+                st.divider()
+
         st.markdown("### تفاصيل الشكوى")
         complaint_options = {
             f"الشكوى رقم {item.get('_display_number')} — {get_value(item, 'guest_name', default='نزيل')}": item
