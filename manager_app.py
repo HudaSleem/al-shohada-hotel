@@ -65,11 +65,10 @@ html, body, [class*="css"] {
         #EAE2D5 55%,
         #F5F0E7 100%
     );
-}
-
+    
 .block-container {
     max-width: 1500px;
-    padding-top: 1.2rem;
+    padding-top: 3.5rem !important;
     padding-bottom: 2rem;
 }
 
