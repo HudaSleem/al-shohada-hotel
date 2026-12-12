@@ -134,7 +134,6 @@ html, body, [class*="css"] {
     object-fit: contain;
     margin: 0 auto;
 }
-
 .login-panel {
     animation: fadeInUp 1s ease both;
 }
