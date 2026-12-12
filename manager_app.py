@@ -593,7 +593,7 @@ def login_page():
 
                 st.session_state["access_token"] = session.access_token
                 st.session_state["refresh_token"] = session.refresh_token
-                st.session_state["auto_attempted_ids"] = set()
+                st.session_state["auto_attempted_ids_v2"] = set()
 
                 st.success("تم تسجيل الدخول بنجاح.")
                 st.rerun()
@@ -668,10 +668,11 @@ def ai_status_arabic(value):
 # =====================================================
 
 def analyze_pending_complaints(client, complaints):
-    if "auto_attempted_ids" not in st.session_state:
-        st.session_state["auto_attempted_ids"] = set()
+    # New key forces one fresh classification attempt for previously stuck complaints.
+    if "auto_attempted_ids_v2" not in st.session_state:
+        st.session_state["auto_attempted_ids_v2"] = set()
 
-    attempted_ids = st.session_state["auto_attempted_ids"]
+    attempted_ids = st.session_state["auto_attempted_ids_v2"]
     pending = []
 
     for complaint in complaints:
@@ -1061,7 +1062,7 @@ def dashboard(client):
         "تحديث البيانات",
         use_container_width=True
     ):
-        st.session_state["auto_attempted_ids"] = set()
+        st.session_state["auto_attempted_ids_v2"] = set()
         st.rerun()
 
     if st.sidebar.button(
@@ -1075,7 +1076,7 @@ def dashboard(client):
 
         st.session_state.pop("access_token", None)
         st.session_state.pop("refresh_token", None)
-        st.session_state.pop("auto_attempted_ids", None)
+        st.session_state.pop("auto_attempted_ids_v2", None)
 
         st.rerun()
 
