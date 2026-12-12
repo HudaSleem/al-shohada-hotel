@@ -551,16 +551,23 @@ def login_page():
 # 8. LOAD COMPLAINTS
 # =====================================================
 
-def load_complaints(client):
+def dashboard(client):
 
-    response = (
-        client.table("complaints")
-        .select("*")
-        .order("id", desc=True)
-        .execute()
+    logo_path = Path(__file__).resolve().parent / "logo.png"
+
+    if logo_path.exists():
+        _, logo_col, _ = st.columns([1, 2, 1])
+
+        with logo_col:
+            st.image(
+                str(logo_path),
+                use_container_width=True
+            )
+
+    st.markdown(
+        '<div class="hotel-title">AL SHOHADA HOTEL</div>',
+        unsafe_allow_html=True
     )
-
-    return response.data or []
 
 
 # =====================================================
