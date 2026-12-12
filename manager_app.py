@@ -12,7 +12,7 @@ from supabase import create_client
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.worksheet.table import Table, TableStyleInfo
 
-from ai_service import classify_department
+from ai_service import classify_department, NEEDS_REVIEW
 
 # =====================================================
 # 1. APP SETTINGS
@@ -28,6 +28,8 @@ BASE_DIR = Path(__file__).resolve().parent
 BUCKET_NAME = "complaint-images"
 SAUDI_TIMEZONE = ZoneInfo("Asia/Riyadh")
 
+# Database IDs remain unchanged for compatibility with old records.
+# Only the displayed labels are changed.
 DEPARTMENT_NAMES = {
     "Food and Beverage": "الأغذية والمشروبات",
     "Housekeeping": "التدبير المنزلي",
@@ -44,6 +46,25 @@ DEPARTMENT_NAMES = {
     "Reservations": "الحجوزات",
     "Public Areas": "المرافق العامة",
     "Other Services": "الخدمات الأخرى"
+}
+
+# English display labels. The stored department IDs are not changed.
+DEPARTMENT_ENGLISH_NAMES = {
+    "Food and Beverage": "Food and Beverage",
+    "Housekeeping": "Housekeeping",
+    "Maintenance": "Maintenance",
+    "Reception": "Reception",
+    "Room Service": "Room Service",
+    "Telephone and Central": "Operator",
+    "Bell Desk": "Bell Desk",
+    "Security": "Security",
+    "Laundry": "Laundry",
+    "Information Technology": "Information Technology",
+    "Parking": "Parking",
+    "Guest Relations": "Guest Relations",
+    "Reservations": "Reservations",
+    "Public Areas": "Public Areas",
+    "Other Services": "Other Services"
 }
 
 DEPARTMENTS = list(DEPARTMENT_NAMES.keys())
@@ -134,6 +155,7 @@ html, body, [class*="css"] {
     object-fit: contain;
     margin: 0 auto;
 }
+
 .login-panel {
     animation: fadeInUp 1s ease both;
 }
@@ -257,6 +279,7 @@ hr {
         margin-top: 25px;
     }
 }
+
 /* Hide Streamlit header and toolbar */
 header[data-testid="stHeader"],
 [data-testid="stToolbar"],
@@ -277,6 +300,7 @@ footer,
 .block-container {
     padding-top: 1rem !important;
 }
+
 /* Hide Streamlit footer and floating controls */
 footer {
     visibility: hidden !important;
@@ -321,6 +345,7 @@ def get_supabase():
         st.caption(str(error))
         st.stop()
 
+
 def get_authenticated_client():
     access_token = st.session_state.get("access_token")
     refresh_token = st.session_state.get("refresh_token")
@@ -338,6 +363,7 @@ def get_authenticated_client():
         st.session_state.pop("access_token", None)
         st.session_state.pop("refresh_token", None)
         return None
+
 
 # =====================================================
 # 4. LOGO
@@ -367,15 +393,20 @@ def show_logo():
     except Exception:
         st.warning("تعذر عرض شعار الفندق.")
 
+
 # =====================================================
 # 5. DEPARTMENT HELPERS
 # =====================================================
 
 def normalize_department(value):
-    if not value:
-        return "Other Services"
+    if value is None or not str(value).strip():
+        return NEEDS_REVIEW
 
     text = str(value).strip().lower()
+
+    if text in ("needs review", "need review", "review required",
+                "pending ai analysis", "بانتظار التحليل", "بحاجة للمراجعة"):
+        return NEEDS_REVIEW
 
     aliases = {
         "food and beverage": "Food and Beverage",
@@ -422,15 +453,52 @@ def normalize_department(value):
         "الخدمات الاخرى": "Other Services"
     }
 
-    return aliases.get(text, "Other Services")
+    return aliases.get(text, NEEDS_REVIEW)
+
 
 def department_arabic(value):
     department = normalize_department(value)
+
+    if department == NEEDS_REVIEW:
+        return "بانتظار تحديد القسم"
+
     return DEPARTMENT_NAMES.get(department, "الخدمات الأخرى")
+
+
+def department_english(value):
+    department = normalize_department(value)
+
+    if department == NEEDS_REVIEW:
+        return "Needs Review"
+
+    return DEPARTMENT_ENGLISH_NAMES.get(department, "Other Services")
+
 
 def department_bilingual(value):
     department = normalize_department(value)
-    return f"{department} | {department_arabic(department)}"
+
+    if department == NEEDS_REVIEW:
+        return "Needs Review | بانتظار تحديد القسم"
+
+    return (
+        f"{department_english(department)} | "
+        f"{department_arabic(department)}"
+    )
+
+
+def department_for_language(value, language):
+    if normalize_department(value) == NEEDS_REVIEW:
+        return (
+            "بانتظار تحديد القسم"
+            if language in ("Arabic", "العربية")
+            else "Needs Review"
+        )
+
+    if language in ("Arabic", "العربية"):
+        return department_arabic(value)
+
+    return department_english(value)
+
 
 def get_value(record, *keys, default=""):
     for key in keys:
@@ -438,6 +506,7 @@ def get_value(record, *keys, default=""):
         if value is not None and str(value).strip():
             return value
     return default
+
 
 # =====================================================
 # 6. COMPLAINT NUMBERING
@@ -454,6 +523,7 @@ def assign_display_numbers(complaints):
 
     chronological.reverse()
     return chronological
+
 
 # =====================================================
 # 7. LOGIN PAGE
@@ -530,6 +600,7 @@ def login_page():
                 )
                 st.caption(str(error))
 
+
 # =====================================================
 # 8. LOAD COMPLAINTS
 # =====================================================
@@ -544,8 +615,9 @@ def load_complaints(client):
 
     return response.data or []
 
+
 # =====================================================
-# 9. AI STATUS
+# 9. AI STATUS / REVIEW STATUS
 # =====================================================
 
 def is_pending_ai(complaint):
@@ -566,8 +638,18 @@ def is_pending_ai(complaint):
         or ai_status in ("pending", "failed", "processing")
     )
 
+
+def needs_manager_review(complaint):
+    if is_pending_ai(complaint):
+        return True
+
+    return normalize_department(
+        complaint.get("department")
+    ) == NEEDS_REVIEW
+
+
 # =====================================================
-# 10. AUTOMATIC AI CLASSIFICATION
+# 10. AUTOMATIC KEYWORD CLASSIFICATION
 # =====================================================
 
 def analyze_pending_complaints(client, complaints):
@@ -575,7 +657,6 @@ def analyze_pending_complaints(client, complaints):
         st.session_state["auto_attempted_ids"] = set()
 
     attempted_ids = st.session_state["auto_attempted_ids"]
-
     pending = []
 
     for complaint in complaints:
@@ -597,14 +678,14 @@ def analyze_pending_complaints(client, complaints):
 
     st.markdown("""
         <div class="section-heading">
-            Automatic AI Classification |
-            التحليل التلقائي للشكاوى
+            Automatic Department Classification |
+            التصنيف التلقائي للأقسام
         </div>
     """, unsafe_allow_html=True)
 
     st.info(
         f"تم العثور على {len(pending)} شكوى بانتظار تحديد القسم. "
-        "جاري التحليل تلقائيًا..."
+        "جاري التصنيف..."
     )
 
     progress = st.progress(0)
@@ -612,6 +693,7 @@ def analyze_pending_complaints(client, complaints):
 
     completed = 0
     failed = 0
+    needs_review_count = 0
 
     for index, complaint in enumerate(pending):
         database_id = complaint.get("id")
@@ -627,28 +709,16 @@ def analyze_pending_complaints(client, complaints):
                 "analysis_error": None
             }).eq("id", database_id).execute()
 
-            department = None
-            last_error = None
+            # Local keyword classification: no Gemini/API call and no retry delay.
+            department = classify_department(
+                complaint.get("complaint") or "",
+                complaint.get("language") or "Arabic"
+            )
 
-            # إعادة المحاولة عند انقطاع الاتصال أو الضغط المؤقت على الخدمة
-            for attempt in range(3):
-                try:
-                    department = classify_department(
-                        complaint.get("complaint") or "",
-                        complaint.get("language") or "Arabic"
-                    )
-                    break
-
-                except Exception as error:
-                    last_error = error
-
-                    if attempt < 2:
-                        time.sleep(2 * (attempt + 1))
-
-            if not department:
-                raise RuntimeError(str(last_error or "AI classification failed"))
-
-            department = normalize_department(department)
+            if department == NEEDS_REVIEW:
+                needs_review_count += 1
+            else:
+                department = normalize_department(department)
 
             client.table("complaints").update({
                 "department": department,
@@ -678,11 +748,16 @@ def analyze_pending_complaints(client, complaints):
     progress.empty()
 
     if completed:
-        st.success(f"تم تحديد القسم بنجاح لـ {completed} شكوى.")
+        st.success(f"اكتمل تصنيف {completed} شكوى.")
+
+    if needs_review_count:
+        st.warning(
+            f"{needs_review_count} شكوى تحتاج إلى تحديد القسم من المدير."
+        )
 
     if failed:
         st.warning(
-            f"تعذر تحليل {failed} شكوى. "
+            f"تعذر حفظ تصنيف {failed} شكوى. "
             "يمكن إعادة المحاولة عند تحديث لوحة المدير."
         )
 
@@ -692,8 +767,40 @@ def analyze_pending_complaints(client, complaints):
     except Exception:
         return complaints
 
+
 # =====================================================
-# 11. DATE FORMAT
+# 11. SAVE MANAGER DEPARTMENT CORRECTION
+# =====================================================
+
+def save_department_correction(client, complaint_id, selected_department):
+    if selected_department not in DEPARTMENTS:
+        raise ValueError("يرجى اختيار قسم صحيح من القائمة.")
+
+    # Save only the final department. No field or label records
+    # whether the department came from automatic classification
+    # or was selected by the manager.
+    response = (
+        client.table("complaints")
+        .update({
+            "department": selected_department,
+            "ai_status": "Completed",
+            "analysis_error": None
+        })
+        .eq("id", complaint_id)
+        .execute()
+    )
+
+    if not response.data:
+        raise RuntimeError(
+            "لم يتم تأكيد حفظ التعديل من قاعدة البيانات. "
+            "تحققي من صلاحيات المدير على جدول complaints."
+        )
+
+    return True
+
+
+# =====================================================
+# 12. DATE FORMAT
 # =====================================================
 
 def format_datetime(value):
@@ -715,8 +822,9 @@ def format_datetime(value):
     except Exception:
         return str(value)
 
+
 # =====================================================
-# 12. IMAGE LOADING FROM PRIVATE STORAGE
+# 13. IMAGE LOADING FROM PRIVATE STORAGE
 # =====================================================
 
 def clean_image_path(image_path):
@@ -731,6 +839,7 @@ def clean_image_path(image_path):
         path = path[len(prefix):]
 
     return path.lstrip("/")
+
 
 def get_complaint_image(client, image_path):
     if not image_path:
@@ -760,25 +869,19 @@ def get_complaint_image(client, image_path):
     except Exception:
         return None
 
+
 # =====================================================
-# 13. EXCEL EXPORT
+# 14. EXCEL EXPORT
 # =====================================================
 
 def create_excel_report(complaints):
     export_rows = []
 
     for complaint in complaints:
-        if is_pending_ai(complaint):
-            department_export = "بانتظار التحليل"
-        else:
-            normalized = normalize_department(
-                complaint.get("department")
-            )
-
-            if complaint.get("language") in ("Arabic", "العربية"):
-                department_export = department_arabic(normalized)
-            else:
-                department_export = normalized
+        department_export = department_for_language(
+            complaint.get("department"),
+            complaint.get("language")
+        )
 
         export_rows.append({
             "رقم الشكوى / Complaint ID": complaint.get("_display_number"),
@@ -893,8 +996,9 @@ def create_excel_report(complaints):
     buffer.seek(0)
     return buffer.getvalue()
 
+
 # =====================================================
-# 14. DASHBOARD
+# 15. DASHBOARD
 # =====================================================
 
 def dashboard(client):
@@ -928,7 +1032,6 @@ def dashboard(client):
         "Refresh Data | تحديث البيانات",
         use_container_width=True
     ):
-        # السماح بإعادة محاولة الشكاوى التي فشل تحليلها
         st.session_state["auto_attempted_ids"] = set()
         st.rerun()
 
@@ -957,12 +1060,12 @@ def dashboard(client):
         st.caption(str(error))
         st.stop()
 
-    # AUTOMATIC AI ANALYSIS
+    # AUTOMATIC LOCAL CLASSIFICATION
     complaints = analyze_pending_complaints(client, complaints)
 
     pending_count = sum(
         1 for complaint in complaints
-        if is_pending_ai(complaint)
+        if needs_manager_review(complaint)
     )
 
     failed_complaints = [
@@ -999,14 +1102,15 @@ def dashboard(client):
     }
 
     for complaint in complaints:
-        if is_pending_ai(complaint):
+        if needs_manager_review(complaint):
             continue
 
         department = normalize_department(
             complaint.get("department")
         )
 
-        department_counts[department] += 1
+        if department in department_counts:
+            department_counts[department] += 1
 
     classified_counts = {
         department: count
@@ -1041,7 +1145,7 @@ def dashboard(client):
 
     with second:
         st.metric(
-            "Pending AI | بانتظار تحديد القسم",
+            "Pending / Review | بانتظار تحديد القسم",
             pending_count
         )
 
@@ -1113,7 +1217,7 @@ def dashboard(client):
     available_departments = sorted({
         normalize_department(complaint.get("department"))
         for complaint in complaints
-        if not is_pending_ai(complaint)
+        if not needs_manager_review(complaint)
     })
 
     selected_department = st.selectbox(
@@ -1130,8 +1234,8 @@ def dashboard(client):
 
     for complaint in complaints:
         current_department = (
-            "Pending AI Analysis"
-            if is_pending_ai(complaint)
+            NEEDS_REVIEW
+            if needs_manager_review(complaint)
             else normalize_department(complaint.get("department"))
         )
 
@@ -1150,7 +1254,8 @@ def dashboard(client):
                 str(get_value(complaint, "complaint")),
                 str(get_value(complaint, "responsible_person")),
                 str(current_department),
-                str(department_arabic(current_department))
+                str(department_arabic(current_department)),
+                str(department_english(current_department))
             ]).lower()
 
             if search.strip().lower() not in search_text:
@@ -1165,22 +1270,10 @@ def dashboard(client):
         table_data = []
 
         for complaint in filtered:
-            if is_pending_ai(complaint):
-                department_display = (
-                    "بانتظار التحليل"
-                    if complaint.get("language") in ("Arabic", "العربية")
-                    else "Pending AI Analysis"
-                )
-            else:
-                department = normalize_department(
-                    complaint.get("department")
-                )
-
-                department_display = (
-                    department_arabic(department)
-                    if complaint.get("language") in ("Arabic", "العربية")
-                    else department
-                )
+            department_display = department_for_language(
+                complaint.get("department"),
+                complaint.get("language")
+            )
 
             has_image = bool(
                 str(complaint.get("image_path") or "").strip()
@@ -1236,6 +1329,8 @@ def dashboard(client):
             complaint.get("id")
         )
 
+        database_id = complaint.get("id")
+
         guest_name = get_value(
             complaint,
             "guest_name",
@@ -1287,7 +1382,7 @@ def dashboard(client):
 
             st.write("**Department | القسم:**")
 
-            if is_pending_ai(complaint):
+            if needs_manager_review(complaint):
                 st.warning("بانتظار تحديد القسم")
             else:
                 st.success(
@@ -1295,6 +1390,58 @@ def dashboard(client):
                         complaint.get("department")
                     )
                 )
+
+        # ---------------------------------------------
+        # MANAGER DEPARTMENT SELECTION
+        # ---------------------------------------------
+
+        st.divider()
+        st.markdown("**Department | القسم**")
+
+        current_department = normalize_department(
+            complaint.get("department")
+        )
+
+        department_options = [NEEDS_REVIEW] + DEPARTMENTS
+
+        if current_department not in department_options:
+            current_department = NEEDS_REVIEW
+
+        current_index = department_options.index(current_department)
+
+        selected_department_to_save = st.selectbox(
+            "Choose the correct department | اختاري القسم الصحيح",
+            department_options,
+            index=current_index,
+            format_func=lambda value: (
+                "Needs Review | بانتظار تحديد القسم"
+                if value == NEEDS_REVIEW
+                else department_bilingual(value)
+            ),
+            key=f"department_choice_{database_id}"
+        )
+
+        if st.button(
+            "SAVE DEPARTMENT | حفظ القسم",
+            key=f"save_department_{database_id}",
+            use_container_width=True
+        ):
+            if selected_department_to_save == NEEDS_REVIEW:
+                st.warning("اختاري قسمًا من القائمة قبل الحفظ.")
+            else:
+                try:
+                    save_department_correction(
+                        client,
+                        database_id,
+                        selected_department_to_save
+                    )
+
+                    st.success("تم حفظ القسم بنجاح.")
+                    st.rerun()
+
+                except Exception as error:
+                    st.error("تعذر حفظ القسم. حاولي مرة أخرى.")
+                    st.caption(str(error))
 
         st.divider()
 
@@ -1373,8 +1520,9 @@ def dashboard(client):
     else:
         st.info("No records to export | لا توجد بيانات للتصدير.")
 
+
 # =====================================================
-# 15. RUN APPLICATION
+# 16. RUN APPLICATION
 # =====================================================
 
 if (
