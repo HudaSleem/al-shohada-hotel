@@ -538,12 +538,12 @@ def login_page():
     show_logo()
 
     st.markdown(
-        '<div class="hotel-title">فندق الشهداء</div>',
+        '<div class="hotel-title">AL SHOHADA HOTEL</div>',
         unsafe_allow_html=True
     )
 
     st.markdown(
-        '<div class="hotel-subtitle">PALM RICH | MAKKAH</div>',
+        '<div class="hotel-subtitle">BY PALM RICH | MAKKAH</div>',
         unsafe_allow_html=True
     )
 
@@ -1049,12 +1049,12 @@ def dashboard(client):
     show_logo()
 
     st.markdown(
-        '<div class="hotel-title">فندق الشهداء</div>',
+        '<div class="hotel-title">AL SHOHADA HOTEL</div>',
         unsafe_allow_html=True
     )
 
     st.markdown(
-        '<div class="hotel-subtitle">PALM RICH | MAKKAH</div>',
+        '<div class="hotel-subtitle">BY PALM RICH | MAKKAH</div>',
         unsafe_allow_html=True
     )
 
@@ -1066,7 +1066,7 @@ def dashboard(client):
     """, unsafe_allow_html=True)
 
     # SIDEBAR
-    st.sidebar.title("AL SHOHADA HOTEL")
+    st.sidebar.title("فندق الشهداء")
     st.sidebar.subheader("لوحة المدير")
     st.sidebar.divider()
 
