@@ -346,6 +346,17 @@ def get_complaint_image(client, image_path):
         return None
 
 
+def get_complaint_image_for_table(client, image_path):
+    """Return a data URI suitable for a small image cell in Streamlit's table."""
+    image_data = get_complaint_image(client, image_path)
+    if image_data is None:
+        return None
+    if isinstance(image_data, str):
+        return image_data
+    encoded = base64.b64encode(image_data).decode("utf-8")
+    return f"data:image/jpeg;base64,{encoded}"
+
+
 # =====================================================
 # 12. EXCEL EXPORT
 # =====================================================
@@ -501,7 +512,8 @@ def dashboard(client):
                 "الشكوى": get_value(complaint, "complaint"),
                 "القسم": department_for_language(complaint.get("department"), complaint.get("language")),
                 "حالة الشكوى": display_status(complaint.get("status")),
-                "المرفق": "📷 مرفق" if complaint.get("image_path") else "لا يوجد",
+                "ملاحظات المدير": get_value(complaint, "manager_notes"),
+                "الصورة": get_complaint_image_for_table(client, complaint.get("image_path")),
                 "الموظف المذكور": get_value(complaint, "responsible_person")
             })
 
@@ -512,7 +524,10 @@ def dashboard(client):
             hide_index=True,
             height=500,
             key="complaints_status_editor",
-            disabled=[column for column in original_df.columns if column != "حالة الشكوى"],
+            disabled=[
+                column for column in original_df.columns
+                if column not in ("حالة الشكوى", "ملاحظات المدير")
+            ],
             column_config={
                 "معرّف الشكوى": None,
                 "حالة الشكوى": st.column_config.SelectboxColumn(
@@ -521,62 +536,74 @@ def dashboard(client):
                     options=STATUS_VALUES,
                     required=True
                 ),
-                "الشكوى": st.column_config.TextColumn("الشكوى", width="large")
+                "الشكوى": st.column_config.TextColumn("الشكوى", width="large"),
+                "ملاحظات المدير": st.column_config.TextColumn(
+                    "ملاحظات المدير",
+                    help="يمكن كتابة ملاحظات خاصة بالشكوى وحفظها.",
+                    width="medium"
+                ),
+                "الصورة": st.column_config.ImageColumn(
+                    "الصورة",
+                    help="معاينة مصغّرة للصورة المرفقة بالشكوى.",
+                    width="small"
+                )
             },
             column_order=[
                 "رقم الشكوى", "اسم النزيل", "رقم الغرفة", "رقم الهاتف",
-                "التاريخ", "الشكوى", "القسم", "حالة الشكوى",
-                "المرفق", "الموظف المذكور"
+                "التاريخ", "الشكوى", "الصورة", "القسم", "حالة الشكوى",
+                "ملاحظات المدير", "الموظف المذكور"
             ]
         )
 
-        if st.button("حفظ حالات الشكاوى", key="save_all_statuses", use_container_width=True):
-            changes = []
+        if st.button("حفظ التعديلات", key="save_all_statuses", use_container_width=True):
+            status_changes = []
+            notes_changes = []
+
             for index, edited_row in edited_df.iterrows():
+                complaint_id = edited_row["معرّف الشكوى"]
+
                 old_status = original_df.loc[index, "حالة الشكوى"]
                 new_status = edited_row["حالة الشكوى"]
                 if old_status != new_status:
-                    changes.append((edited_row["معرّف الشكوى"], new_status))
-            if not changes:
-                st.info("ما تم تغيير أي حالة.")
+                    status_changes.append((complaint_id, new_status))
+
+                old_notes = str(original_df.loc[index, "ملاحظات المدير"] or "")
+                new_notes = str(edited_row["ملاحظات المدير"] or "")
+                if old_notes != new_notes:
+                    notes_changes.append((complaint_id, new_notes))
+
+            if not status_changes and not notes_changes:
+                st.info("لا توجد تعديلات للحفظ.")
             else:
                 try:
-                    for complaint_id, new_status in changes:
+                    for complaint_id, new_status in status_changes:
                         save_complaint_status(client, complaint_id, new_status)
-                    st.success(f"تم حفظ حالة {len(changes)} شكوى بنجاح.")
+
+                    for complaint_id, new_notes in notes_changes:
+                        response = (
+                            client.table("complaints")
+                            .update({"manager_notes": new_notes})
+                            .eq("id", complaint_id)
+                            .execute()
+                        )
+                        if not response.data:
+                            raise RuntimeError(
+                                f"لم يتم تأكيد حفظ ملاحظات الشكوى رقم {complaint_id}."
+                            )
+
+                    st.success(
+                        f"تم حفظ التعديلات بنجاح. "
+                        f"الحالات: {len(status_changes)}، "
+                        f"الملاحظات: {len(notes_changes)}."
+                    )
                     st.rerun()
                 except Exception as error:
-                    st.error("تعذر حفظ بعض الحالات. يرجى التحقق من الاتصال وصلاحيات المدير.")
+                    st.error("تعذر حفظ بعض التعديلات. يرجى التحقق من الاتصال وصلاحيات المدير.")
                     st.caption(str(error))
 
-        st.caption("لتغيير الحالة: اضغط على خانة «حالة الشكوى» في صف الشكوى، وحدد الحالة المطلوبة، ثم اضغط «حفظ حالات الشكاوى».")
+        st.caption("يمكن تعديل حالة الشكوى وكتابة ملاحظات المدير مباشرة في الجدول، ثم الضغط على «حفظ التعديلات».")
 
 
-
-        # معاينة مرفقات الشكاوى داخل سجل الشكاوى
-        complaints_with_images = [
-            item for item in filtered
-            if str(item.get("image_path") or "").strip()
-        ]
-
-        if complaints_with_images:
-            st.markdown("### معاينة صور الشكاوى")
-            st.caption("تظهر هنا الصور المرفقة بكل شكوى. اضغط على الصورة لعرضها بحجم أكبر.")
-            for image_complaint in complaints_with_images:
-                image_number = image_complaint.get("_display_number", image_complaint.get("id"))
-                image_guest = get_value(image_complaint, "guest_name", default="نزيل")
-                image_col, details_col = st.columns([1, 3], vertical_alignment="center")
-                with image_col:
-                    image_data = get_complaint_image(client, image_complaint.get("image_path"))
-                    if image_data is not None:
-                        st.image(image_data, caption=f"الشكوى رقم {image_number}", width=180)
-                    else:
-                        st.warning(f"تعذر تحميل صورة الشكوى رقم {image_number}.")
-                with details_col:
-                    st.markdown(f"**الشكوى رقم {image_number} — {image_guest}**")
-                    st.write(get_value(image_complaint, "complaint", default="لا يوجد نص للشكوى"))
-                    st.caption(f"القسم: {department_bilingual(image_complaint.get('department'))}")
-                st.divider()
 
         st.markdown("### تفاصيل الشكوى")
         complaint_options = {
