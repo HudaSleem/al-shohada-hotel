@@ -80,11 +80,11 @@ SEEDS = {
 "كمية الاكل","الطلب غلط","تأخر الاكل","البوفيه فاضي","فاتورة المطعم"
 ],
 "Housekeeping": [
-"room cleaning","dirty room","unclean room","housekeeping","bathroom cleaning","dirty bathroom",
+"room cleaning","dirty room","unclean room","housekeeping","bathroom","bath room","bathroom cleaning","dirty bathroom","unclean bathroom","guest bathroom","private bathroom","toilet","toilet cleaning","dirty toilet",
 "dirty toilet","dirty floor","dust","dirty mirror","dirty sink","towels","bath towel","bedsheet",
 "pillowcase","blanket","pillow","toiletries","soap","shampoo","toilet paper","tissue","trash bin",
 "bad smell","stained sheet","hair on floor","insects in room","cockroach","mosquito","room not cleaned",
-"تنظيف الغرفة","نظافة الغرفة","الغرفة وسخة","الغرفة متسخة","الغرفة مو نظيفة","الحمام وسخ",
+"تنظيف الغرفة","نظافة الغرفة","الغرفة وسخة","الغرفة متسخة","الغرفة مو نظيفة","الحمام","حمام الغرفة","حمام","دورة المياه","دورة المياة","تنظيف الحمام","الحمام يحتاج تنظيف","الحمام مو نظيف","الحمام غير نظيف","الحمام وسخ","التواليت","المرحاض وسخ",
 "دورة المياه وسخة","الارضية وسخة","الغبار","المراية وسخة","المغسلة وسخة","المناشف","الفوط",
 "الشراشف","الملايات","المخدة","البطانية","الصابون","الشامبو","ورق الحمام","المناديل",
 "سلة الزبالة","ريحة الغرفة","بقع على الشراشف","شعر في الحمام","حشرات في الغرفة","صراصير"
@@ -315,6 +315,40 @@ def get_department_scores(complaint):
     return scores
 
 def classify_department(complaint, language="Arabic"):
+    # Context-first bathroom routing in both English and Arabic.
+    text = normalize_text(clean_complaint(complaint))
+    if not text:
+        return NEEDS_REVIEW
+
+    public_terms = [
+        "public bathroom", "public toilet", "public restroom",
+        "حمام عام", "الحمامات العامة", "دورات المياه العامة",
+        "دورة المياه العامة", "حمامات عامة"
+    ]
+    if any(_contains_phrase(text, term) for term in public_terms):
+        return "Public Areas"
+
+    repair_terms = [
+        "bathroom leak", "water leaking in bathroom", "blocked bathroom drain",
+        "blocked toilet", "toilet is blocked", "broken toilet flush",
+        "toilet flush not working", "broken shower", "shower not working",
+        "bathroom plumbing", "تسريب الحمام", "تهريب في الحمام",
+        "انسداد الحمام", "الحمام مسدود", "انسداد المرحاض",
+        "السيفون خربان", "السيفون لا يعمل", "الشاور خربان",
+        "الدش لا يعمل", "مشكلة سباكة في الحمام", "موية تسرب من الحمام"
+    ]
+    if any(_contains_phrase(text, term) for term in repair_terms):
+        return "Maintenance"
+
+    housekeeping_terms = [
+        "bathroom", "bath room", "toilet", "guest bathroom",
+        "private bathroom", "dirty bathroom", "unclean bathroom",
+        "bathroom cleaning", "حمام", "الحمام", "حمام الغرفة",
+        "دورة المياه", "دورة المياة", "التواليت", "المرحاض"
+    ]
+    if any(_contains_phrase(text, term) for term in housekeeping_terms):
+        return "Housekeeping"
+
     if not complaint or not str(complaint).strip():
         return NEEDS_REVIEW
 
