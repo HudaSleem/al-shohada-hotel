@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 import base64
+import time
 
 from pathlib import Path
 from io import BytesIO
@@ -64,9 +65,9 @@ html, body, [class*="css"] {
 .stApp {
     background: linear-gradient(
         135deg,
-        #F8F5EF 0%,
-        #EAE2D5 55%,
-        #F5F0E7 100%
+        #EAF4FC 0%,
+        #DCECF8 55%,
+        #F1F7FC 100%
     );
 }
 
@@ -122,16 +123,18 @@ html, body, [class*="css"] {
     justify-content: center;
     align-items: center;
     width: 100%;
-    margin: 25px auto 25px auto;
+    margin: 35px auto 25px auto;
     padding-top: 15px;
     animation: fadeInUp 0.7s ease both;
 }
 
 .logo-container img {
+    display: block;
     width: 260px;
     max-width: 80%;
     height: auto;
     object-fit: contain;
+    margin: 0 auto;
 }
 
 .login-panel {
@@ -151,9 +154,9 @@ div[data-testid="stMetric"] {
     background: linear-gradient(
         145deg,
         #FFFFFF 0%,
-        #F8F2E8 100%
+        #F2F8FD 100%
     ) !important;
-    border: 1px solid #D8C39B !important;
+    border: 1px solid #B8D0E2 !important;
     border-radius: 19px !important;
     padding: 24px 22px !important;
     min-height: 125px;
@@ -161,7 +164,7 @@ div[data-testid="stMetric"] {
 }
 
 div[data-testid="stMetricLabel"] {
-    color: #C49A45 !important;
+    color: #B18B52 !important;
     font-size: 18px !important;
     font-weight: 800 !important;
 }
@@ -207,13 +210,18 @@ div[data-testid="stSidebar"] * {
 }
 
 div[data-testid="stExpander"] {
-    border: 1px solid #D8C39B;
+    border: 1px solid #B8D0E2;
     border-radius: 12px;
-    background: rgba(255,255,255,0.45);
+    background: rgba(255,255,255,0.55);
+}
+
+div[data-testid="stSelectbox"] > div > div {
+    background-color: rgba(255,255,255,0.85);
+    border-radius: 10px;
 }
 
 hr {
-    border-color: #D9CBB4 !important;
+    border-color: #B8D0E2 !important;
 }
 
 @keyframes fadeInUp {
@@ -246,6 +254,10 @@ hr {
 
     .logo-container img {
         width: 210px;
+    }
+
+    .logo-container {
+        margin-top: 25px;
     }
 }
 </style>
@@ -295,7 +307,7 @@ def show_logo():
     logo_path = BASE_DIR / "logo.png"
 
     if not logo_path.exists():
-        st.warning("لم يتم العثور على ملف logo.png.")
+        st.warning("لم يتم العثور على ملف logo.png داخل ملفات المشروع.")
         return
 
     try:
@@ -454,7 +466,7 @@ def login_page():
 
         if st.button("LOGIN | تسجيل الدخول", use_container_width=True):
             if not email.strip() or not password:
-                st.warning("فضلاً أدخل البريد الإلكتروني وكلمة المرور.")
+                st.warning("فضلاً أدخلي البريد الإلكتروني وكلمة المرور.")
                 return
 
             try:
@@ -478,10 +490,11 @@ def login_page():
                 st.success("تم تسجيل الدخول بنجاح.")
                 st.rerun()
 
-            except Exception:
+            except Exception as error:
                 st.error(
                     "تعذر تسجيل الدخول. تأكدي من البريد الإلكتروني وكلمة المرور."
                 )
+                st.caption(str(error))
 
 
 # =====================================================
@@ -513,7 +526,11 @@ def is_pending_ai(complaint):
     ).strip().lower()
 
     return (
-        department in ("", "pending ai analysis", "بانتظار التحليل")
+        department in (
+            "",
+            "pending ai analysis",
+            "بانتظار التحليل"
+        )
         or ai_status in ("pending", "failed", "processing")
     )
 
@@ -569,8 +586,6 @@ def analyze_pending_complaints(client, complaints):
         database_id = complaint.get("id")
         display_number = complaint.get("_display_number", database_id)
 
-        attempted_ids.add(database_id)
-
         message.info(
             f"جاري تحديد قسم الشكوى رقم {display_number}..."
         )
@@ -581,10 +596,26 @@ def analyze_pending_complaints(client, complaints):
                 "analysis_error": None
             }).eq("id", database_id).execute()
 
-            department = classify_department(
-                complaint.get("complaint") or "",
-                complaint.get("language") or "Arabic"
-            )
+            department = None
+            last_error = None
+
+            # إعادة المحاولة عند انقطاع الاتصال أو الضغط المؤقت على الخدمة
+            for attempt in range(3):
+                try:
+                    department = classify_department(
+                        complaint.get("complaint") or "",
+                        complaint.get("language") or "Arabic"
+                    )
+                    break
+
+                except Exception as error:
+                    last_error = error
+
+                    if attempt < 2:
+                        time.sleep(2 * (attempt + 1))
+
+            if not department:
+                raise RuntimeError(str(last_error or "AI classification failed"))
 
             department = normalize_department(department)
 
@@ -607,6 +638,9 @@ def analyze_pending_complaints(client, complaints):
             except Exception:
                 pass
 
+        finally:
+            attempted_ids.add(database_id)
+
         progress.progress((index + 1) / len(pending))
 
     message.empty()
@@ -618,7 +652,7 @@ def analyze_pending_complaints(client, complaints):
     if failed:
         st.warning(
             f"تعذر تحليل {failed} شكوى. "
-            "سيتم الاحتفاظ بسبب الخطأ."
+            "يمكن إعادة المحاولة عند تحديث لوحة المدير."
         )
 
     try:
@@ -662,7 +696,6 @@ def clean_image_path(image_path):
     if not path:
         return ""
 
-    # إذا كان المسار يحتوي اسم البكت في بدايته
     prefix = BUCKET_NAME + "/"
 
     if path.startswith(prefix):
@@ -677,7 +710,6 @@ def get_complaint_image(client, image_path):
 
     image_path = str(image_path).strip()
 
-    # دعم الروابط المباشرة إن كانت محفوظة في قاعدة البيانات
     if image_path.startswith("https://") or image_path.startswith("http://"):
         return image_path
 
@@ -746,7 +778,7 @@ def create_excel_report(complaints):
         white = "FFFFFF"
         navy = "18324B"
         gold = "C5A46D"
-        beige = "F7F3EA"
+        blue = "EAF4FC"
 
         if ws.max_row >= 2:
             table = Table(
@@ -804,7 +836,7 @@ def create_excel_report(complaints):
                 if cell.row % 2 == 0:
                     cell.fill = PatternFill(
                         fill_type="solid",
-                        fgColor=beige
+                        fgColor=blue
                     )
 
             ws.row_dimensions[row[0].row].height = 55
@@ -876,6 +908,8 @@ def dashboard(client):
         "Refresh Data | تحديث البيانات",
         use_container_width=True
     ):
+        # السماح بإعادة محاولة الشكاوى التي فشل تحليلها
+        st.session_state["auto_attempted_ids"] = set()
         st.rerun()
 
     if st.sidebar.button(
@@ -1152,123 +1186,144 @@ def dashboard(client):
             height=500
         )
 
-        # DETAILS AND ATTACHMENTS
-        st.markdown("### Complaint Details | تفاصيل الشكاوى")
+        # ---------------------------------------------
+        # ONE COMPLAINT SELECTION LIST
+        # ---------------------------------------------
 
-        for complaint in filtered:
-            display_number = complaint.get(
-                "_display_number",
-                complaint.get("id")
+        st.markdown(
+            "### Complaint Details | تفاصيل الشكاوى"
+        )
+
+        complaint_options = {
+            (
+                f"Complaint #{item.get('_display_number')} — "
+                f"{get_value(item, 'guest_name', default='Guest')}"
+            ): item
+            for item in filtered
+        }
+
+        selected_complaint_label = st.selectbox(
+            "Select Complaint | اختاري رقم الشكوى",
+            list(complaint_options.keys()),
+            index=0,
+            key="selected_complaint_details"
+        )
+
+        complaint = complaint_options[selected_complaint_label]
+
+        display_number = complaint.get(
+            "_display_number",
+            complaint.get("id")
+        )
+
+        guest_name = get_value(
+            complaint,
+            "guest_name",
+            default="Guest"
+        )
+
+        st.markdown("---")
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            st.write("**Guest Name | اسم النزيل:**")
+            st.write(guest_name)
+
+            st.write("**Room | رقم الغرفة:**")
+            st.write(
+                get_value(complaint, "room_number", "room")
             )
 
-            guest_name = get_value(
+            st.write("**Mobile | رقم الهاتف:**")
+            st.write(get_value(complaint, "mobile"))
+
+            st.write("**Reported Employee | الموظف المذكور:**")
+            st.write(
+                get_value(
+                    complaint,
+                    "responsible_person",
+                    default="غير محدد"
+                )
+            )
+
+        with col2:
+            st.write("**Complaint ID | رقم الشكوى:**")
+            st.write(display_number)
+
+            st.write("**Date | التاريخ:**")
+            st.write(
+                format_datetime(complaint.get("created_at"))
+            )
+
+            st.write("**AI Status | حالة التحليل:**")
+            st.write(
+                get_value(
+                    complaint,
+                    "ai_status",
+                    default="Pending"
+                )
+            )
+
+            st.write("**Department | القسم:**")
+
+            if is_pending_ai(complaint):
+                st.warning("بانتظار تحديد القسم")
+            else:
+                st.success(
+                    department_bilingual(
+                        complaint.get("department")
+                    )
+                )
+
+        st.divider()
+
+        st.write("**Complaint | نص الشكوى:**")
+        st.write(
+            get_value(
                 complaint,
-                "guest_name",
-                default="Guest"
+                "complaint",
+                default="لا يوجد نص"
+            )
+        )
+
+        st.write("**Manager Notes | ملاحظات المدير:**")
+        st.write(
+            get_value(
+                complaint,
+                "manager_notes",
+                default="لا توجد ملاحظات"
+            )
+        )
+
+        # IMAGE ATTACHMENT
+        st.divider()
+        st.write("**Attachment | المرفق:**")
+
+        image_path = complaint.get("image_path")
+
+        if image_path:
+            image_data = get_complaint_image(
+                client,
+                image_path
             )
 
-            with st.expander(
-                f"Complaint #{display_number} — {guest_name}"
-            ):
-                col1, col2 = st.columns(2)
-
-                with col1:
-                    st.write("**Guest Name | اسم النزيل:**")
-                    st.write(guest_name)
-
-                    st.write("**Room | رقم الغرفة:**")
-                    st.write(
-                        get_value(complaint, "room_number", "room")
-                    )
-
-                    st.write("**Mobile | رقم الهاتف:**")
-                    st.write(get_value(complaint, "mobile"))
-
-                with col2:
-                    st.write("**Complaint ID | رقم الشكوى:**")
-                    st.write(display_number)
-
-                    st.write("**Date | التاريخ:**")
-                    st.write(
-                        format_datetime(complaint.get("created_at"))
-                    )
-
-                    st.write("**AI Status | حالة التحليل:**")
-                    st.write(
-                        get_value(
-                            complaint,
-                            "ai_status",
-                            default="Pending"
-                        )
-                    )
-
-                st.divider()
-
-                st.write("**Complaint | نص الشكوى:**")
-                st.write(
-                    get_value(
-                        complaint,
-                        "complaint",
-                        default="لا يوجد نص"
-                    )
+            if image_data is not None:
+                st.image(
+                    image_data,
+                    caption="Complaint Attachment | صورة الشكوى",
+                    use_container_width=True
                 )
-
-                if is_pending_ai(complaint):
-                    st.warning("القسم لم يتم تحديده بعد.")
-                else:
-                    st.write("**Department | القسم:**")
-                    st.write(
-                        department_bilingual(
-                            complaint.get("department")
-                        )
-                    )
-
-                st.write("**Reported Employee | الموظف المذكور:**")
-                st.write(
-                    get_value(
-                        complaint,
-                        "responsible_person",
-                        default="غير محدد"
-                    )
+            else:
+                st.error(
+                    "تعذر تحميل الصورة من التخزين. "
+                    "تحققي من مسار الصورة وصلاحيات Storage."
                 )
-
-                st.write("**Manager Notes | ملاحظات المدير:**")
-                st.write(
-                    get_value(
-                        complaint,
-                        "manager_notes",
-                        default="لا توجد ملاحظات"
-                    )
+                st.caption(
+                    f"Image path: {clean_image_path(image_path)}"
                 )
-
-                # IMAGE ATTACHMENT
-                image_path = complaint.get("image_path")
-
-                st.divider()
-                st.write("**Attachment | المرفق:**")
-
-                if image_path:
-                    image_data = get_complaint_image(
-                        client,
-                        image_path
-                    )
-
-                    if image_data is not None:
-                        st.image(
-                            image_data,
-                            caption="Complaint Attachment | صورة الشكوى",
-                            use_container_width=True
-                        )
-                    else:
-                        st.error(
-                            "تعذر تحميل الصورة من التخزين. "
-                            "تحققي من مسار الصورة وصلاحيات Storage."
-                        )
-                        st.caption(
-                            f"Image path: {clean_image_path(image_path)}"
-                        )
-                else:
-                    st.info("لا توجد صورة مرفقة لهذه الشكوى.")
+        else:
+            st.info("لا توجد صورة مرفقة لهذه الشكوى.")
 
     else:
         st.info("No complaints found | لا توجد شكاوى.")
