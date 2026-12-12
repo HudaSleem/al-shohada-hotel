@@ -63,10 +63,10 @@ html, body, [class*="css"] {
 .stApp {
     background: linear-gradient(
         135deg,
-        #EAF4FC 0%,
-        #DCECF8 55%,
-        #F1F7FC 100%
-    );
+        #B8D2E8 0%,
+        #C8D9E7 50%,
+        #DCE6EF 100%
+    ) !important;
 }
 
 .block-container {
