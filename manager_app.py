@@ -12,14 +12,17 @@ from supabase import create_client
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.worksheet.table import Table, TableStyleInfo
 
-from ai_service import classify_department, NEEDS_REVIEW
+from ai_service import classify_department
+
+# Keep this constant here so the dashboard also works with an older ai_service.py.
+NEEDS_REVIEW = "Needs Review"
 
 # =====================================================
 # 1. APP SETTINGS
 # =====================================================
 
 st.set_page_config(
-    page_title="Al Shohada Hotel | Manager Dashboard",
+    page_title="فندق الشهداء | لوحة تحكم المدير",
     layout="wide",
     initial_sidebar_state="expanded"
 )
@@ -478,7 +481,7 @@ def department_bilingual(value):
     department = normalize_department(value)
 
     if department == NEEDS_REVIEW:
-        return "Needs Review | بانتظار تحديد القسم"
+        return "بانتظار تحديد القسم"
 
     return (
         f"{department_english(department)} | "
@@ -535,12 +538,12 @@ def login_page():
     show_logo()
 
     st.markdown(
-        '<div class="hotel-title">AL SHOHADA HOTEL</div>',
+        '<div class="hotel-title">فندق الشهداء</div>',
         unsafe_allow_html=True
     )
 
     st.markdown(
-        '<div class="hotel-subtitle">BY PALM RICH | MAKKAH</div>',
+        '<div class="hotel-subtitle">بالم ريتش | مكة المكرمة</div>',
         unsafe_allow_html=True
     )
 
@@ -559,16 +562,16 @@ def login_page():
     with center:
         email = st.text_input(
             "Email | البريد الإلكتروني",
-            placeholder="Enter manager email"
+            placeholder="أدخلي البريد الإلكتروني"
         )
 
         password = st.text_input(
             "Password | كلمة المرور",
             type="password",
-            placeholder="Enter password"
+            placeholder="أدخلي كلمة المرور"
         )
 
-        if st.button("LOGIN | تسجيل الدخول", use_container_width=True):
+        if st.button("تسجيل الدخول", use_container_width=True):
             if not email.strip() or not password:
                 st.warning("فضلاً أدخلي البريد الإلكتروني وكلمة المرور.")
                 return
@@ -648,6 +651,17 @@ def needs_manager_review(complaint):
     ) == NEEDS_REVIEW
 
 
+def ai_status_arabic(value):
+    status = str(value or "").strip().lower()
+    labels = {
+        "pending": "بانتظار التصنيف",
+        "processing": "جاري التصنيف",
+        "completed": "مكتمل",
+        "failed": "تعذر التصنيف"
+    }
+    return labels.get(status, "بانتظار التصنيف" if not status else str(value))
+
+
 # =====================================================
 # 10. AUTOMATIC KEYWORD CLASSIFICATION
 # =====================================================
@@ -678,7 +692,7 @@ def analyze_pending_complaints(client, complaints):
 
     st.markdown("""
         <div class="section-heading">
-            Automatic Department Classification |
+            التصنيف التلقائي للأقسام
             التصنيف التلقائي للأقسام
         </div>
     """, unsafe_allow_html=True)
@@ -1007,36 +1021,36 @@ def dashboard(client):
     show_logo()
 
     st.markdown(
-        '<div class="hotel-title">AL SHOHADA HOTEL</div>',
+        '<div class="hotel-title">فندق الشهداء</div>',
         unsafe_allow_html=True
     )
 
     st.markdown(
-        '<div class="hotel-subtitle">BY PALM RICH | MAKKAH</div>',
+        '<div class="hotel-subtitle">بالم ريتش | مكة المكرمة</div>',
         unsafe_allow_html=True
     )
 
     st.markdown("""
         <div class="page-title">
-            Manager Dashboard | لوحة تحكم المدير
+            لوحة تحكم المدير
         </div>
         <div class="page-title-line"></div>
     """, unsafe_allow_html=True)
 
     # SIDEBAR
-    st.sidebar.title("AL SHOHADA HOTEL")
-    st.sidebar.subheader("Manager Dashboard | لوحة المدير")
+    st.sidebar.title("فندق الشهداء")
+    st.sidebar.subheader("لوحة المدير")
     st.sidebar.divider()
 
     if st.sidebar.button(
-        "Refresh Data | تحديث البيانات",
+        "تحديث البيانات",
         use_container_width=True
     ):
         st.session_state["auto_attempted_ids"] = set()
         st.rerun()
 
     if st.sidebar.button(
-        "Logout | تسجيل الخروج",
+        "تسجيل الخروج",
         use_container_width=True
     ):
         try:
@@ -1074,7 +1088,7 @@ def dashboard(client):
     ]
 
     if failed_complaints:
-        with st.expander("Analysis Errors | تفاصيل أخطاء التحليل"):
+        with st.expander("تفاصيل أخطاء التصنيف"):
             for complaint in failed_complaints:
                 st.write(
                     f"Complaint #{complaint.get('_display_number')}"
@@ -1091,7 +1105,7 @@ def dashboard(client):
     # OVERVIEW
     st.markdown("""
         <div class="section-heading">
-            Complaints Overview | نظرة عامة على الشكاوى
+            نظرة عامة على الشكاوى
         </div>
     """, unsafe_allow_html=True)
 
@@ -1139,13 +1153,13 @@ def dashboard(client):
 
     with first:
         st.metric(
-            "Total Complaints | إجمالي الشكاوى",
+            "إجمالي الشكاوى",
             total
         )
 
     with second:
         st.metric(
-            "Pending / Review | بانتظار تحديد القسم",
+            "بانتظار تحديد القسم",
             pending_count
         )
 
@@ -1153,13 +1167,13 @@ def dashboard(client):
 
     with third:
         st.metric(
-            "Top Department | القسم الأكثر استقبالاً",
+            "القسم الأكثر استقبالاً",
             top_name
         )
 
     with fourth:
         st.metric(
-            "Percentage | النسبة المئوية",
+            "النسبة المئوية",
             f"{top_percentage:.1f}%"
         )
 
@@ -1168,7 +1182,7 @@ def dashboard(client):
     # DEPARTMENT STATISTICS
     st.markdown("""
         <div class="section-heading">
-            Department Statistics | إحصائيات الأقسام
+            إحصائيات الأقسام
         </div>
     """, unsafe_allow_html=True)
 
@@ -1186,9 +1200,9 @@ def dashboard(client):
             )
 
             stats_data.append({
-                "Department | القسم": department_bilingual(department),
-                "Complaints | عدد الشكاوى": count,
-                "Percentage | النسبة": f"{percentage:.1f}%"
+                "القسم": department_arabic(department),
+                "عدد الشكاوى": count,
+                "النسبة": f"{percentage:.1f}%"
             })
 
         st.dataframe(
@@ -1205,13 +1219,13 @@ def dashboard(client):
     # COMPLAINT RECORDS
     st.markdown("""
         <div class="section-heading">
-            Complaints Records | سجل الشكاوى
+            سجل الشكاوى
         </div>
     """, unsafe_allow_html=True)
 
     search = st.text_input(
-        "Search | البحث",
-        placeholder="Guest name, room number, mobile or complaint..."
+        "البحث",
+        placeholder="ابحثي بالاسم أو رقم الغرفة أو الجوال أو نص الشكوى..."
     )
 
     available_departments = sorted({
@@ -1221,10 +1235,10 @@ def dashboard(client):
     })
 
     selected_department = st.selectbox(
-        "Filter by Department | تصفية حسب القسم",
+        "تصفية حسب القسم",
         ["All"] + available_departments,
         format_func=lambda value: (
-            "All | الكل"
+            "الكل"
             if value == "All"
             else department_bilingual(value)
         )
@@ -1263,16 +1277,15 @@ def dashboard(client):
 
         filtered.append(complaint)
 
-    st.caption(f"Showing {len(filtered)} of {total} complaints")
+    st.caption(f"عرض {len(filtered)} من أصل {total} شكوى")
 
     # COMPLAINT TABLE
     if filtered:
         table_data = []
 
         for complaint in filtered:
-            department_display = department_for_language(
-                complaint.get("department"),
-                complaint.get("language")
+            department_display = department_arabic(
+                complaint.get("department")
             )
 
             has_image = bool(
@@ -1280,16 +1293,16 @@ def dashboard(client):
             )
 
             table_data.append({
-                "Complaint ID | رقم الشكوى": complaint.get("_display_number"),
-                "Guest Name | اسم النزيل": get_value(complaint, "guest_name"),
-                "Room | رقم الغرفة": get_value(complaint, "room_number", "room"),
-                "Mobile | رقم الهاتف": get_value(complaint, "mobile"),
-                "Date & Time | التاريخ": format_datetime(complaint.get("created_at")),
-                "Complaint | الشكوى": get_value(complaint, "complaint"),
-                "Department | القسم": department_display,
-                "AI Status | حالة التحليل": get_value(complaint, "ai_status", default="Pending"),
+                "رقم الشكوى": complaint.get("_display_number"),
+                "اسم النزيل": get_value(complaint, "guest_name"),
+                "رقم الغرفة": get_value(complaint, "room_number", "room"),
+                "رقم الجوال": get_value(complaint, "mobile"),
+                "التاريخ والوقت": format_datetime(complaint.get("created_at")),
+                "الشكوى": get_value(complaint, "complaint"),
+                "القسم": department_display,
+                "حالة التصنيف": get_value(complaint, "ai_status", default="بانتظار التصنيف"),
                 "Attachment | المرفق": "📷 مرفق" if has_image else "لا يوجد",
-                "Reported Employee | الموظف المذكور": get_value(complaint, "responsible_person")
+                "الموظف المذكور": get_value(complaint, "responsible_person")
             })
 
         st.dataframe(
@@ -1304,19 +1317,19 @@ def dashboard(client):
         # ---------------------------------------------
 
         st.markdown(
-            "### Complaint Details | تفاصيل الشكاوى"
+            "### تفاصيل الشكوى"
         )
 
         complaint_options = {
             (
-                f"Complaint #{item.get('_display_number')} — "
+                f"الشكوى رقم {item.get('_display_number')} — "
                 f"{get_value(item, 'guest_name', default='Guest')}"
             ): item
             for item in filtered
         }
 
         selected_complaint_label = st.selectbox(
-            "Select Complaint | اختاري رقم الشكوى",
+            "اختاري رقم الشكوى",
             list(complaint_options.keys()),
             index=0,
             key="selected_complaint_details"
@@ -1334,7 +1347,7 @@ def dashboard(client):
         guest_name = get_value(
             complaint,
             "guest_name",
-            default="Guest"
+            default="نزيل"
         )
 
         st.markdown("---")
@@ -1342,18 +1355,18 @@ def dashboard(client):
         col1, col2 = st.columns(2)
 
         with col1:
-            st.write("**Guest Name | اسم النزيل:**")
+            st.write("**اسم النزيل:**")
             st.write(guest_name)
 
-            st.write("**Room | رقم الغرفة:**")
+            st.write("**رقم الغرفة:**")
             st.write(
                 get_value(complaint, "room_number", "room")
             )
 
-            st.write("**Mobile | رقم الهاتف:**")
+            st.write("**رقم الجوال:**")
             st.write(get_value(complaint, "mobile"))
 
-            st.write("**Reported Employee | الموظف المذكور:**")
+            st.write("**الموظف المذكور:**")
             st.write(
                 get_value(
                     complaint,
@@ -1363,32 +1376,30 @@ def dashboard(client):
             )
 
         with col2:
-            st.write("**Complaint ID | رقم الشكوى:**")
+            st.write("**رقم الشكوى:**")
             st.write(display_number)
 
-            st.write("**Date | التاريخ:**")
+            st.write("**التاريخ:**")
             st.write(
                 format_datetime(complaint.get("created_at"))
             )
 
-            st.write("**AI Status | حالة التحليل:**")
+            st.write("**حالة التصنيف:**")
             st.write(
                 get_value(
                     complaint,
                     "ai_status",
-                    default="Pending"
+                    default="بانتظار التصنيف"
                 )
             )
 
-            st.write("**Department | القسم:**")
+            st.write("**القسم:**")
 
             if needs_manager_review(complaint):
                 st.warning("بانتظار تحديد القسم")
             else:
                 st.success(
-                    department_bilingual(
-                        complaint.get("department")
-                    )
+                    department_arabic(complaint.get("department"))
                 )
 
         # ---------------------------------------------
@@ -1396,7 +1407,7 @@ def dashboard(client):
         # ---------------------------------------------
 
         st.divider()
-        st.markdown("**Department | القسم**")
+        st.markdown("**تحديد القسم**")
 
         current_department = normalize_department(
             complaint.get("department")
@@ -1410,19 +1421,19 @@ def dashboard(client):
         current_index = department_options.index(current_department)
 
         selected_department_to_save = st.selectbox(
-            "Choose the correct department | اختاري القسم الصحيح",
+            "اختاري القسم الصحيح",
             department_options,
             index=current_index,
             format_func=lambda value: (
-                "Needs Review | بانتظار تحديد القسم"
+                "بانتظار تحديد القسم"
                 if value == NEEDS_REVIEW
-                else department_bilingual(value)
+                else department_arabic(value)
             ),
             key=f"department_choice_{database_id}"
         )
 
         if st.button(
-            "SAVE DEPARTMENT | حفظ القسم",
+            "حفظ القسم",
             key=f"save_department_{database_id}",
             use_container_width=True
         ):
@@ -1445,7 +1456,7 @@ def dashboard(client):
 
         st.divider()
 
-        st.write("**Complaint | نص الشكوى:**")
+        st.write("**نص الشكوى:**")
         st.write(
             get_value(
                 complaint,
@@ -1454,7 +1465,7 @@ def dashboard(client):
             )
         )
 
-        st.write("**Manager Notes | ملاحظات المدير:**")
+        st.write("**ملاحظات المدير:**")
         st.write(
             get_value(
                 complaint,
@@ -1465,7 +1476,7 @@ def dashboard(client):
 
         # IMAGE ATTACHMENT
         st.divider()
-        st.write("**Attachment | المرفق:**")
+        st.write("**المرفق:**")
 
         image_path = complaint.get("image_path")
 
@@ -1478,7 +1489,7 @@ def dashboard(client):
             if image_data is not None:
                 st.image(
                     image_data,
-                    caption="Complaint Attachment | صورة الشكوى",
+                    caption="صورة الشكوى",
                     use_container_width=True
                 )
             else:
@@ -1487,20 +1498,20 @@ def dashboard(client):
                     "تحققي من مسار الصورة وصلاحيات Storage."
                 )
                 st.caption(
-                    f"Image path: {clean_image_path(image_path)}"
+                    f"مسار الصورة: {clean_image_path(image_path)}"
                 )
         else:
             st.info("لا توجد صورة مرفقة لهذه الشكوى.")
 
     else:
-        st.info("No complaints found | لا توجد شكاوى.")
+        st.info("لا توجد شكاوى.")
 
     st.divider()
 
     # EXPORT
     st.markdown("""
         <div class="section-heading">
-            Export Reports | تصدير التقارير
+            تصدير التقارير
         </div>
     """, unsafe_allow_html=True)
 
@@ -1508,7 +1519,7 @@ def dashboard(client):
         excel_data = create_excel_report(complaints)
 
         st.download_button(
-            label="DOWNLOAD EXCEL REPORT | تحميل تقرير Excel",
+            label="تحميل تقرير إكسل",
             data=excel_data,
             file_name="Al_Shohada_Complaints.xlsx",
             mime=(
@@ -1518,7 +1529,7 @@ def dashboard(client):
             use_container_width=True
         )
     else:
-        st.info("No records to export | لا توجد بيانات للتصدير.")
+        st.info("لا توجد بيانات للتصدير.")
 
 
 # =====================================================
