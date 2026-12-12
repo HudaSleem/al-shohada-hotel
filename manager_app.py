@@ -884,6 +884,34 @@ def get_complaint_image(client, image_path):
         return None
 
 
+def get_complaint_image_for_table(client, image_path):
+    """Return a browser-renderable image URL for Streamlit's ImageColumn."""
+    image_data = get_complaint_image(client, image_path)
+
+    if not image_data:
+        return None
+
+    # Public/external image URL can be used directly.
+    if isinstance(image_data, str):
+        return image_data
+
+    if not isinstance(image_data, bytes):
+        return None
+
+    # Detect common image formats so the data URI has the right MIME type.
+    if image_data.startswith(b"\x89PNG\r\n\x1a\n"):
+        mime_type = "image/png"
+    elif image_data.startswith(b"RIFF") and image_data[8:12] == b"WEBP":
+        mime_type = "image/webp"
+    elif image_data.startswith(b"GIF8"):
+        mime_type = "image/gif"
+    else:
+        mime_type = "image/jpeg"
+
+    encoded = base64.b64encode(image_data).decode("ascii")
+    return f"data:{mime_type};base64,{encoded}"
+
+
 # =====================================================
 # 14. EXCEL EXPORT
 # =====================================================
@@ -1288,8 +1316,9 @@ def dashboard(client):
                 complaint.get("department")
             )
 
-            has_image = bool(
-                str(complaint.get("image_path") or "").strip()
+            image_for_table = get_complaint_image_for_table(
+                client,
+                complaint.get("image_path")
             )
 
             table_data.append({
@@ -1300,13 +1329,19 @@ def dashboard(client):
                 "التاريخ والوقت": format_datetime(complaint.get("created_at")),
                 "الشكوى": get_value(complaint, "complaint"),
                 "القسم": department_display,
-                "حالة التصنيف": get_value(complaint, "ai_status", default="بانتظار التصنيف"),
-                "Attachment | المرفق": "📷 مرفق" if has_image else "لا يوجد",
+                "الصورة": image_for_table,
                 "الموظف المذكور": get_value(complaint, "responsible_person")
             })
 
         st.dataframe(
             pd.DataFrame(table_data),
+            column_config={
+                "الصورة": st.column_config.ImageColumn(
+                    "الصورة",
+                    help="صورة الشكوى المرفقة",
+                    width="small"
+                )
+            },
             use_container_width=True,
             hide_index=True,
             height=500
@@ -1382,15 +1417,6 @@ def dashboard(client):
             st.write("**التاريخ:**")
             st.write(
                 format_datetime(complaint.get("created_at"))
-            )
-
-            st.write("**حالة التصنيف:**")
-            st.write(
-                get_value(
-                    complaint,
-                    "ai_status",
-                    default="بانتظار التصنيف"
-                )
             )
 
             st.write("**القسم:**")
