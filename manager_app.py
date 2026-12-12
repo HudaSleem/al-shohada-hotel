@@ -1,5 +1,7 @@
 import streamlit as st
 import pandas as pd
+import base64
+
 from pathlib import Path
 from io import BytesIO
 from datetime import datetime
@@ -69,8 +71,8 @@ html, body, [class*="css"] {
 
 .block-container {
     max-width: 1500px;
-    padding-top: 2rem !important;
-    padding-bottom: 2rem;
+    padding-top: 2.5rem !important;
+    padding-bottom: 2rem !important;
 }
 
 .hotel-title {
@@ -79,6 +81,7 @@ html, body, [class*="css"] {
     font-size: 35px;
     font-weight: 800;
     letter-spacing: 2px;
+    margin-top: 8px;
 }
 
 .hotel-subtitle {
@@ -118,6 +121,39 @@ html, body, [class*="css"] {
     margin-top: 12px;
     margin-bottom: 22px;
     text-align: center;
+}
+
+.logo-wrap {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin: 5px auto 22px auto;
+    animation: logoEnter 1s ease-out both;
+}
+
+.logo-wrap img {
+    display: block;
+    width: 280px;
+    max-width: 85%;
+    height: auto;
+    object-fit: contain;
+}
+
+@keyframes logoEnter {
+    from {
+        opacity: 0;
+        transform: translateY(-22px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.login-container {
+    max-width: 650px;
+    margin: 0 auto;
 }
 
 div[data-testid="stMetric"] {
@@ -196,6 +232,10 @@ hr {
 }
 
 @media (max-width: 768px) {
+    .block-container {
+        padding-top: 1.5rem !important;
+    }
+
     .hotel-title {
         font-size: 26px;
     }
@@ -211,6 +251,16 @@ hr {
     .section-heading {
         font-size: 18px;
     }
+
+    .logo-wrap img {
+        width: 220px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .logo-wrap {
+        animation: none;
+    }
 }
 </style>
 """, unsafe_allow_html=True)
@@ -224,7 +274,6 @@ def get_supabase():
     try:
         url = st.secrets["SUPABASE_URL"]
         key = st.secrets["SUPABASE_KEY"]
-
         return create_client(url, key)
 
     except Exception as error:
@@ -234,7 +283,6 @@ def get_supabase():
 
 
 def get_authenticated_client():
-
     access_token = st.session_state.get("access_token")
     refresh_token = st.session_state.get("refresh_token")
 
@@ -261,7 +309,6 @@ def get_authenticated_client():
 # =====================================================
 
 def normalize_department(value):
-
     if not value:
         return "Other Services"
 
@@ -316,9 +363,7 @@ def normalize_department(value):
 
 
 def department_arabic(value):
-
     department = normalize_department(value)
-
     return DEPARTMENT_NAMES.get(
         department,
         "الخدمات الأخرى"
@@ -326,9 +371,7 @@ def department_arabic(value):
 
 
 def department_bilingual(value):
-
     department = normalize_department(value)
-
     return (
         f"{department} | "
         f"{department_arabic(department)}"
@@ -336,7 +379,6 @@ def department_bilingual(value):
 
 
 def get_value(record, *keys, default=""):
-
     for key in keys:
         value = record.get(key)
 
@@ -351,15 +393,13 @@ def get_value(record, *keys, default=""):
 # =====================================================
 
 def assign_display_numbers(complaints):
-
-    # ترتيب الشكاوى حسب وقت إنشائها باستخدام id
+    # ترتيب الشكاوى من الأقدم إلى الأحدث
     chronological = sorted(
         complaints,
         key=lambda item: int(item.get("id") or 0)
     )
 
-    # إنشاء رقم عرض يبدأ من 1
-    # لا يتم تعديل id الأصلي في قاعدة البيانات
+    # رقم عرض يبدأ من 1 ولا يغير id في قاعدة البيانات
     for number, complaint in enumerate(
         chronological,
         start=1
@@ -377,25 +417,29 @@ def assign_display_numbers(complaints):
 # =====================================================
 
 def login_page():
-
     st.markdown(
-        '<div style="height:15px;"></div>',
+        '<div style="height:8px;"></div>',
         unsafe_allow_html=True
     )
 
-    # عرض اللوقو من ملف المشروع مباشرة
     logo_path = Path(__file__).resolve().parent / "logo.png"
 
     if logo_path.exists():
+        logo_base64 = base64.b64encode(
+            logo_path.read_bytes()
+        ).decode("utf-8")
 
-        _, logo_col, _ = st.columns([1, 2, 1])
-
-        with logo_col:
-            st.image(
-                str(logo_path),
-                width=280
-            )
-
+        st.markdown(
+            f"""
+            <div class="logo-wrap">
+                <img
+                    src="data:image/png;base64,{logo_base64}"
+                    alt="Al Shohada Hotel Logo"
+                >
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
     else:
         st.warning(
             "لم يتم العثور على ملف logo.png داخل ملفات المشروع."
@@ -424,7 +468,6 @@ def login_page():
     left, center, right = st.columns([1, 1.4, 1])
 
     with center:
-
         email = st.text_input(
             "Email | البريد الإلكتروني",
             placeholder="Enter manager email"
@@ -440,7 +483,6 @@ def login_page():
             "LOGIN | تسجيل الدخول",
             use_container_width=True
         ):
-
             if not email.strip() or not password:
                 st.warning(
                     "فضلاً أدخل البريد الإلكتروني وكلمة المرور."
@@ -448,7 +490,6 @@ def login_page():
                 return
 
             try:
-
                 client = get_supabase()
 
                 response = client.auth.sign_in_with_password({
@@ -459,9 +500,7 @@ def login_page():
                 session = response.session
 
                 if not session:
-                    st.error(
-                        "تعذر إنشاء جلسة تسجيل الدخول."
-                    )
+                    st.error("تعذر إنشاء جلسة تسجيل الدخول.")
                     return
 
                 st.session_state["access_token"] = (
@@ -472,10 +511,7 @@ def login_page():
                     session.refresh_token
                 )
 
-                st.success(
-                    "تم تسجيل الدخول بنجاح."
-                )
-
+                st.success("تم تسجيل الدخول بنجاح.")
                 st.rerun()
 
             except Exception:
@@ -490,7 +526,6 @@ def login_page():
 # =====================================================
 
 def load_complaints(client):
-
     response = (
         client.table("complaints")
         .select("*")
@@ -506,7 +541,6 @@ def load_complaints(client):
 # =====================================================
 
 def is_pending_ai(complaint):
-
     department = str(
         complaint.get("department") or ""
     ).strip().lower()
@@ -529,7 +563,6 @@ def is_pending_ai(complaint):
 
 
 def analyze_pending_complaints(client, complaints):
-
     pending = [
         complaint
         for complaint in complaints
@@ -537,9 +570,7 @@ def analyze_pending_complaints(client, complaints):
     ]
 
     if not pending:
-        st.info(
-            "لا توجد شكاوى بانتظار تحديد القسم."
-        )
+        st.info("لا توجد شكاوى بانتظار تحديد القسم.")
         return
 
     progress = st.progress(0)
@@ -549,7 +580,6 @@ def analyze_pending_complaints(client, complaints):
     failed = 0
 
     for index, complaint in enumerate(pending):
-
         database_id = complaint.get("id")
         display_number = complaint.get(
             "_display_number",
@@ -564,7 +594,6 @@ def analyze_pending_complaints(client, complaints):
         )
 
         try:
-
             client.table("complaints").update({
                 "ai_status": "Processing"
             }).eq(
@@ -577,9 +606,7 @@ def analyze_pending_complaints(client, complaints):
                 language
             )
 
-            department = normalize_department(
-                department
-            )
+            department = normalize_department(department)
 
             client.table("complaints").update({
                 "department": department,
@@ -593,7 +620,6 @@ def analyze_pending_complaints(client, complaints):
             completed += 1
 
         except Exception as error:
-
             failed += 1
 
             try:
@@ -633,12 +659,10 @@ def analyze_pending_complaints(client, complaints):
 # =====================================================
 
 def format_datetime(value):
-
     if not value:
         return "غير متوفر"
 
     try:
-
         dt = datetime.fromisoformat(
             str(value).replace("Z", "+00:00")
         )
@@ -648,13 +672,9 @@ def format_datetime(value):
                 tzinfo=ZoneInfo("UTC")
             )
 
-        dt = dt.astimezone(
-            SAUDI_TIMEZONE
-        )
+        dt = dt.astimezone(SAUDI_TIMEZONE)
 
-        return dt.strftime(
-            "%d/%m/%Y - %I:%M %p"
-        )
+        return dt.strftime("%d/%m/%Y - %I:%M %p")
 
     except Exception:
         return str(value)
@@ -665,17 +685,15 @@ def format_datetime(value):
 # =====================================================
 
 def get_signed_image_url(client, image_path):
-
     if not image_path:
         return None
 
     image_path = str(image_path).strip()
 
-    if image_path.startswith("http://") or image_path.startswith("https://"):
+    if image_path.startswith(("http://", "https://")):
         return image_path
 
     try:
-
         response = client.storage.from_(
             BUCKET_NAME
         ).create_signed_url(
@@ -701,81 +719,51 @@ def get_signed_image_url(client, image_path):
 # =====================================================
 
 def create_excel_report(complaints):
-
     export_rows = []
 
     for complaint in complaints:
-
         department = complaint.get("department")
 
         if is_pending_ai(complaint):
             department_export = "بانتظار التحليل"
-
         else:
-
-            normalized = normalize_department(
-                department
-            )
+            normalized = normalize_department(department)
 
             if complaint.get("language") in (
                 "Arabic",
                 "العربية"
             ):
-                department_export = department_arabic(
-                    normalized
-                )
+                department_export = department_arabic(normalized)
             else:
                 department_export = normalized
 
         export_rows.append({
-
             "رقم الشكوى / Complaint ID":
                 complaint.get("_display_number"),
 
             "اسم النزيل / Guest Name":
-                get_value(
-                    complaint,
-                    "guest_name"
-                ),
+                get_value(complaint, "guest_name"),
 
             "رقم الغرفة / Room":
-                get_value(
-                    complaint,
-                    "room_number",
-                    "room"
-                ),
+                get_value(complaint, "room_number", "room"),
 
             "رقم الهاتف / Mobile":
-                get_value(
-                    complaint,
-                    "mobile"
-                ),
+                get_value(complaint, "mobile"),
 
             "التاريخ والوقت / Date & Time":
-                format_datetime(
-                    complaint.get("created_at")
-                ),
+                format_datetime(complaint.get("created_at")),
 
             "الشكوى / Complaint":
-                get_value(
-                    complaint,
-                    "complaint"
-                ),
+                get_value(complaint, "complaint"),
 
             "القسم / Department":
                 department_export,
 
             "الموظف المذكور / Reported Employee":
-                get_value(
-                    complaint,
-                    "responsible_person"
-                ),
+                get_value(complaint, "responsible_person"),
 
             "ملاحظات المدير / Manager Notes":
-                get_value(
-                    complaint,
-                    "manager_notes"
-                ),
+                get_value(complaint, "manager_notes"),
 
             "حالة تحليل القسم / AI Status":
                 get_value(
@@ -783,11 +771,9 @@ def create_excel_report(complaints):
                     "ai_status",
                     default="Pending"
                 )
-
         })
 
     df = pd.DataFrame(export_rows)
-
     buffer = BytesIO()
 
     with pd.ExcelWriter(
@@ -809,7 +795,6 @@ def create_excel_report(complaints):
         beige = "F7F3EA"
 
         if ws.max_row >= 2 and ws.max_column >= 1:
-
             table = Table(
                 displayName="ComplaintsTable",
                 ref=ws.dimensions
@@ -826,7 +811,6 @@ def create_excel_report(complaints):
             ws.add_table(table)
 
         for cell in ws[1]:
-
             cell.font = Font(
                 name="Arial",
                 size=12,
@@ -853,9 +837,7 @@ def create_excel_report(complaints):
             )
 
         for row in ws.iter_rows(min_row=2):
-
             for cell in row:
-
                 cell.font = Font(
                     name="Arial",
                     size=11,
@@ -874,9 +856,7 @@ def create_excel_report(complaints):
                         fgColor=beige
                     )
 
-            ws.row_dimensions[
-                row[0].row
-            ].height = 55
+            ws.row_dimensions[row[0].row].height = 55
 
         widths = {
             "A": 20,
@@ -905,7 +885,6 @@ def create_excel_report(complaints):
         ws.page_setup.orientation = "landscape"
 
     buffer.seek(0)
-
     return buffer.getvalue()
 
 
@@ -914,7 +893,6 @@ def create_excel_report(complaints):
 # =====================================================
 
 def dashboard(client):
-
     st.markdown(
         '<div class="hotel-title">AL SHOHADA HOTEL</div>',
         unsafe_allow_html=True
@@ -950,50 +928,28 @@ def dashboard(client):
         "Logout | تسجيل الخروج",
         use_container_width=True
     ):
-
         try:
             client.auth.sign_out()
         except Exception:
             pass
 
-        st.session_state.pop(
-            "access_token",
-            None
-        )
-
-        st.session_state.pop(
-            "refresh_token",
-            None
-        )
-
+        st.session_state.pop("access_token", None)
+        st.session_state.pop("refresh_token", None)
         st.rerun()
 
     # LOAD DATA
-
     try:
-
         complaints = load_complaints(client)
-
-        complaints = assign_display_numbers(
-            complaints
-        )
+        complaints = assign_display_numbers(complaints)
 
     except Exception as error:
-
-        st.error(
-            "تعذر تحميل الشكاوى من Supabase."
-        )
-
+        st.error("تعذر تحميل الشكاوى من Supabase.")
         st.caption(str(error))
         st.stop()
 
-    # =================================================
     # AI ANALYSIS SECTION
-    # =================================================
-
     pending_count = sum(
-        1
-        for complaint in complaints
+        1 for complaint in complaints
         if is_pending_ai(complaint)
     )
 
@@ -1007,20 +963,16 @@ def dashboard(client):
     col_ai1, col_ai2 = st.columns([2, 1])
 
     with col_ai1:
-
         st.info(
-            f"عدد الشكاوى التي تحتاج إلى تحديد القسم: "
-            f"{pending_count}"
+            f"عدد الشكاوى التي تحتاج إلى تحديد القسم: {pending_count}"
         )
 
     with col_ai2:
-
         if st.button(
             "Analyze Pending Complaints | تحليل الشكاوى",
             use_container_width=True,
             disabled=(pending_count == 0)
         ):
-
             analyze_pending_complaints(
                 client,
                 complaints
@@ -1033,10 +985,7 @@ def dashboard(client):
 
     st.divider()
 
-    # =================================================
     # OVERVIEW
-    # =================================================
-
     st.markdown("""
         <div class="section-heading">
             Complaints Overview | نظرة عامة على الشكاوى
@@ -1051,7 +1000,6 @@ def dashboard(client):
     }
 
     for complaint in complaints:
-
         if is_pending_ai(complaint):
             continue
 
@@ -1067,44 +1015,34 @@ def dashboard(client):
         if count > 0
     }
 
-    classified_total = sum(
-        classified_counts.values()
-    )
+    classified_total = sum(classified_counts.values())
 
     if classified_counts:
-
         top_department, top_count = max(
             classified_counts.items(),
             key=lambda item: item[1]
         )
 
-        top_name = department_arabic(
-            top_department
-        )
+        top_name = department_arabic(top_department)
 
         top_percentage = (
             top_count / classified_total * 100
             if classified_total
             else 0
         )
-
     else:
-
         top_name = "لا توجد بيانات"
-        top_count = 0
         top_percentage = 0
 
     first, second = st.columns(2)
 
     with first:
-
         st.metric(
             "Total Complaints | إجمالي الشكاوى",
             total
         )
 
     with second:
-
         st.metric(
             "Pending AI | بانتظار تحديد القسم",
             pending_count
@@ -1113,14 +1051,12 @@ def dashboard(client):
     third, fourth = st.columns(2)
 
     with third:
-
         st.metric(
             "Top Department | القسم الأكثر استقبالاً",
             top_name
         )
 
     with fourth:
-
         st.metric(
             "Percentage | النسبة المئوية",
             f"{top_percentage:.1f}%"
@@ -1128,10 +1064,7 @@ def dashboard(client):
 
     st.divider()
 
-    # =================================================
     # DEPARTMENT STATISTICS
-    # =================================================
-
     st.markdown("""
         <div class="section-heading">
             Department Statistics | إحصائيات الأقسام
@@ -1139,7 +1072,6 @@ def dashboard(client):
     """, unsafe_allow_html=True)
 
     if classified_counts:
-
         stats_data = []
 
         for department, count in sorted(
@@ -1147,7 +1079,6 @@ def dashboard(client):
             key=lambda item: item[1],
             reverse=True
         ):
-
             percentage = (
                 count / classified_total * 100
                 if classified_total
@@ -1155,7 +1086,6 @@ def dashboard(client):
             )
 
             stats_data.append({
-
                 "Department | القسم":
                     department_bilingual(department),
 
@@ -1164,7 +1094,6 @@ def dashboard(client):
 
                 "Percentage | النسبة":
                     f"{percentage:.1f}%"
-
             })
 
         st.dataframe(
@@ -1174,17 +1103,11 @@ def dashboard(client):
         )
 
     else:
-
-        st.info(
-            "لا توجد شكاوى مصنفة حتى الآن."
-        )
+        st.info("لا توجد شكاوى مصنفة حتى الآن.")
 
     st.divider()
 
-    # =================================================
     # COMPLAINT RECORDS
-    # =================================================
-
     st.markdown("""
         <div class="section-heading">
             Complaints Records | سجل الشكاوى
@@ -1193,15 +1116,11 @@ def dashboard(client):
 
     search = st.text_input(
         "Search | البحث",
-        placeholder=(
-            "Guest name, room number, mobile or complaint..."
-        )
+        placeholder="Guest name, room number, mobile or complaint..."
     )
 
     available_departments = sorted({
-        normalize_department(
-            complaint.get("department")
-        )
+        normalize_department(complaint.get("department"))
         for complaint in complaints
         if not is_pending_ai(complaint)
     })
@@ -1219,83 +1138,28 @@ def dashboard(client):
     filtered = []
 
     for complaint in complaints:
-
         current_department = (
             "Pending AI Analysis"
             if is_pending_ai(complaint)
-            else normalize_department(
-                complaint.get("department")
-            )
+            else normalize_department(complaint.get("department"))
         )
 
         if selected_department != "All":
-
             if current_department != selected_department:
                 continue
 
         if search.strip():
-
             search_text = " ".join([
-
-                str(
-                    complaint.get("_display_number", "")
-                ),
-
-                str(
-                    complaint.get("id", "")
-                ),
-
-                str(
-                    get_value(
-                        complaint,
-                        "complaint_ref"
-                    )
-                ),
-
-                str(
-                    get_value(
-                        complaint,
-                        "guest_name"
-                    )
-                ),
-
-                str(
-                    get_value(
-                        complaint,
-                        "room_number",
-                        "room"
-                    )
-                ),
-
-                str(
-                    get_value(
-                        complaint,
-                        "mobile"
-                    )
-                ),
-
-                str(
-                    get_value(
-                        complaint,
-                        "complaint"
-                    )
-                ),
-
-                str(
-                    get_value(
-                        complaint,
-                        "responsible_person"
-                    )
-                ),
-
+                str(complaint.get("_display_number", "")),
+                str(complaint.get("id", "")),
+                str(get_value(complaint, "complaint_ref")),
+                str(get_value(complaint, "guest_name")),
+                str(get_value(complaint, "room_number", "room")),
+                str(get_value(complaint, "mobile")),
+                str(get_value(complaint, "complaint")),
+                str(get_value(complaint, "responsible_person")),
                 str(current_department),
-
-                str(
-                    department_arabic(
-                        current_department
-                    )
-                )
-
+                str(department_arabic(current_department))
             ]).lower()
 
             if search.strip().lower() not in search_text:
@@ -1307,18 +1171,12 @@ def dashboard(client):
         f"Showing {len(filtered)} of {total} complaints"
     )
 
-    # =================================================
     # COMPLAINT TABLE
-    # =================================================
-
     if filtered:
-
         table_data = []
 
         for complaint in filtered:
-
             if is_pending_ai(complaint):
-
                 department_display = (
                     "بانتظار التحليل"
                     if complaint.get("language") in (
@@ -1327,9 +1185,7 @@ def dashboard(client):
                     )
                     else "Pending AI Analysis"
                 )
-
             else:
-
                 department = normalize_department(
                     complaint.get("department")
                 )
@@ -1344,39 +1200,23 @@ def dashboard(client):
                 )
 
             table_data.append({
-
                 "Complaint ID | رقم الشكوى":
                     complaint.get("_display_number"),
 
                 "Guest Name | اسم النزيل":
-                    get_value(
-                        complaint,
-                        "guest_name"
-                    ),
+                    get_value(complaint, "guest_name"),
 
                 "Room | رقم الغرفة":
-                    get_value(
-                        complaint,
-                        "room_number",
-                        "room"
-                    ),
+                    get_value(complaint, "room_number", "room"),
 
                 "Mobile | رقم الهاتف":
-                    get_value(
-                        complaint,
-                        "mobile"
-                    ),
+                    get_value(complaint, "mobile"),
 
                 "Date & Time | التاريخ":
-                    format_datetime(
-                        complaint.get("created_at")
-                    ),
+                    format_datetime(complaint.get("created_at")),
 
                 "Complaint | الشكوى":
-                    get_value(
-                        complaint,
-                        "complaint"
-                    ),
+                    get_value(complaint, "complaint"),
 
                 "Department | القسم":
                     department_display,
@@ -1389,11 +1229,7 @@ def dashboard(client):
                     ),
 
                 "Reported Employee | الموظف المذكور":
-                    get_value(
-                        complaint,
-                        "responsible_person"
-                    )
-
+                    get_value(complaint, "responsible_person")
             })
 
         st.dataframe(
@@ -1403,16 +1239,12 @@ def dashboard(client):
             height=500
         )
 
-        # =================================================
         # COMPLAINT DETAILS AND IMAGES
-        # =================================================
-
         st.markdown(
             "### Complaint Details | تفاصيل الشكاوى"
         )
 
         for complaint in filtered:
-
             display_number = complaint.get(
                 "_display_number",
                 complaint.get("id")
@@ -1427,7 +1259,6 @@ def dashboard(client):
             with st.expander(
                 f"Complaint #{display_number} — {guest_name}"
             ):
-
                 st.write(
                     "**Complaint ID | رقم الشكوى:**",
                     display_number
@@ -1440,31 +1271,20 @@ def dashboard(client):
 
                 st.write(
                     "**Room | رقم الغرفة:**",
-                    get_value(
-                        complaint,
-                        "room_number",
-                        "room"
-                    )
+                    get_value(complaint, "room_number", "room")
                 )
 
                 st.write(
                     "**Mobile | رقم الهاتف:**",
-                    get_value(
-                        complaint,
-                        "mobile"
-                    )
+                    get_value(complaint, "mobile")
                 )
 
                 st.write(
                     "**Date | التاريخ:**",
-                    format_datetime(
-                        complaint.get("created_at")
-                    )
+                    format_datetime(complaint.get("created_at"))
                 )
 
-                st.write(
-                    "**Complaint | نص الشكوى:**"
-                )
+                st.write("**Complaint | نص الشكوى:**")
 
                 st.write(
                     get_value(
@@ -1475,13 +1295,8 @@ def dashboard(client):
                 )
 
                 if is_pending_ai(complaint):
-
-                    st.warning(
-                        "القسم لم يتم تحديده بعد."
-                    )
-
+                    st.warning("القسم لم يتم تحديده بعد.")
                 else:
-
                     st.write(
                         "**Department | القسم:**",
                         department_bilingual(
@@ -1507,45 +1322,29 @@ def dashboard(client):
                     )
                 )
 
-                image_path = complaint.get(
-                    "image_path"
-                )
+                image_path = complaint.get("image_path")
 
                 if image_path:
-
                     image_url = get_signed_image_url(
                         client,
                         image_path
                     )
 
                     if image_url:
-
                         st.image(
                             image_url,
-                            caption=(
-                                "Complaint Attachment | صورة الشكوى"
-                            ),
+                            caption="Complaint Attachment | صورة الشكوى",
                             use_container_width=True
                         )
-
                     else:
-
-                        st.warning(
-                            "تعذر تحميل الصورة المرفقة."
-                        )
+                        st.warning("تعذر تحميل الصورة المرفقة.")
 
     else:
-
-        st.info(
-            "No complaints found | لا توجد شكاوى."
-        )
+        st.info("No complaints found | لا توجد شكاوى.")
 
     st.divider()
 
-    # =================================================
     # EXPORT
-    # =================================================
-
     st.markdown("""
         <div class="section-heading">
             Export Reports | تصدير التقارير
@@ -1553,16 +1352,10 @@ def dashboard(client):
     """, unsafe_allow_html=True)
 
     if complaints:
-
-        excel_data = create_excel_report(
-            complaints
-        )
+        excel_data = create_excel_report(complaints)
 
         st.download_button(
-            label=(
-                "DOWNLOAD EXCEL REPORT | "
-                "تحميل تقرير Excel"
-            ),
+            label="DOWNLOAD EXCEL REPORT | تحميل تقرير Excel",
             data=excel_data,
             file_name="Al_Shohada_Complaints.xlsx",
             mime=(
@@ -1573,10 +1366,7 @@ def dashboard(client):
         )
 
     else:
-
-        st.info(
-            "No records to export | لا توجد بيانات للتصدير."
-        )
+        st.info("No records to export | لا توجد بيانات للتصدير.")
 
 
 # =====================================================
@@ -1587,19 +1377,12 @@ if (
     not st.session_state.get("access_token")
     or not st.session_state.get("refresh_token")
 ):
-
     login_page()
 
 else:
-
     authenticated_client = get_authenticated_client()
 
     if authenticated_client is None:
-
         login_page()
-
     else:
-
-        dashboard(
-            authenticated_client
-        )
+        dashboard(authenticated_client)
