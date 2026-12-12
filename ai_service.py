@@ -326,6 +326,34 @@ def classify_department(complaint, language="Arabic"):
     """
     normalized = normalize_text(clean_complaint(complaint))
 
+    # Common short requests and complaints should be classified directly.
+    quick_rules = [
+        (["ابغى اغير حجزي", "ابي اغير حجزي", "ابغى اعدل حجزي",
+          "ابي اعدل حجزي", "تغيير الحجز", "تعديل الحجز",
+          "change my booking", "change my reservation", "modify my booking"], "Reservations"),
+        (["الغرفة مو نظيفة", "الغرفه مو نظيفه", "الغرفة وسخة",
+          "الغرفه وسخه", "تنظيف الغرفة", "room is dirty",
+          "room is not clean"], "Housekeeping"),
+        (["المكيف حار", "الغرفة حارة", "الغرفه حاره",
+          "المكيف ما يبرد", "ac is hot", "ac not cooling"], "Maintenance"),
+        (["الاكل بارد", "الأكل بارد", "الطعام بارد",
+          "الاكل مو طازج", "food is cold", "cold food"], "Food and Beverage"),
+        (["الخدمة سيئة", "الخدمه سيئه", "سوء التعامل",
+          "تعامل الموظف سيء", "bad service", "poor service"], "Guest Relations"),
+        (["النت ضعيف", "الواي فاي ضعيف", "الانترنت ضعيف",
+          "wifi is slow", "internet is slow"], "Information Technology"),
+        (["الشنط ما وصلت", "الشنطة ما وصلت", "الحقائب ما وصلت",
+          "luggage has not arrived", "bags not delivered"], "Bell Desk"),
+        (["المناشف ناقصة", "ما فيه مناشف", "ابغى مناشف",
+          "need towels", "missing towels"], "Housekeeping"),
+        (["ابغى موية للغرفة", "ابي موية للغرفة",
+          "ابغى ثلج للغرفة", "need water in my room",
+          "need ice in my room"], "Room Service"),
+    ]
+    for phrases, department in quick_rules:
+        if any(_contains_phrase(normalized, phrase) for phrase in phrases):
+            return department
+
     # Guest dissatisfaction with the room view is a guest-relations issue,
     # unless the complaint explicitly reports a physical fault or obstruction.
     view_dissatisfaction = [
@@ -349,11 +377,11 @@ def classify_department(complaint, language="Arabic"):
     best_department, best_score = ranked[0]
     second_score = ranked[1][1]
 
-    if best_score < 1.5:
-        return NEEDS_REVIEW
-
-    # Ambiguous complaints go to the manager rather than being guessed.
-    if second_score > 0 and (best_score - second_score) < 1.5:
+    # A single meaningful match is enough to classify a short complaint.
+    # Do not send ordinary complaints to the manager merely because two
+    # departments have close keyword scores; choose the strongest match.
+    # Only empty / genuinely unrecognizable text should require review.
+    if best_score <= 0:
         return NEEDS_REVIEW
 
     return best_department
