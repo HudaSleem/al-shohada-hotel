@@ -11,7 +11,6 @@ from zoneinfo import ZoneInfo
 from supabase import create_client
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.worksheet.table import Table, TableStyleInfo
-from openpyxl.drawing.image import Image as XLImage
 
 from ai_service import classify_department
 
@@ -482,7 +481,7 @@ def department_bilingual(value):
     department = normalize_department(value)
 
     if department == NEEDS_REVIEW:
-        return "بانتظار تحديد القسم"
+        return "Needs Review | بانتظار تحديد القسم"
 
     return (
         f"{department_english(department)} | "
@@ -527,6 +526,41 @@ def assign_display_numbers(complaints):
 
     chronological.reverse()
     return chronological
+
+
+# =====================================================
+# 7. AUTOMATIC MANAGER AUTHENTICATION (NO LOGIN SCREEN)
+# =====================================================
+
+def login_page():
+    """Sign in using server-side Streamlit secrets; no credentials are shown."""
+    try:
+        email = st.secrets["MANAGER_EMAIL"]
+        password = st.secrets["MANAGER_PASSWORD"]
+    except Exception:
+        st.error("يلزم إضافة MANAGER_EMAIL و MANAGER_PASSWORD في Secrets الخاصة بتطبيق المدير.")
+        st.stop()
+
+    try:
+        client = get_supabase()
+        response = client.auth.sign_in_with_password({
+            "email": email,
+            "password": password
+        })
+        session = response.session
+        if not session:
+            st.error("تعذر إنشاء جلسة المدير. تحققي من بيانات المدير في Secrets.")
+            st.stop()
+
+        st.session_state["access_token"] = session.access_token
+        st.session_state["refresh_token"] = session.refresh_token
+        st.session_state["auto_attempted_ids"] = set()
+        return client
+
+    except Exception as error:
+        st.error("تعذر الدخول التلقائي إلى لوحة المدير. تحققي من MANAGER_EMAIL و MANAGER_PASSWORD.")
+        st.caption(str(error))
+        st.stop()
 
 
 # =====================================================
@@ -576,27 +610,15 @@ def needs_manager_review(complaint):
     ) == NEEDS_REVIEW
 
 
-def ai_status_arabic(value):
-    status = str(value or "").strip().lower()
-    labels = {
-        "pending": "بانتظار التصنيف",
-        "processing": "جاري التصنيف",
-        "completed": "مكتمل",
-        "failed": "تعذر التصنيف"
-    }
-    return labels.get(status, "بانتظار التصنيف" if not status else str(value))
-
-
 # =====================================================
 # 10. AUTOMATIC KEYWORD CLASSIFICATION
 # =====================================================
 
 def analyze_pending_complaints(client, complaints):
-    # New key forces one fresh classification attempt for previously stuck complaints.
-    if "auto_attempted_ids_v2" not in st.session_state:
-        st.session_state["auto_attempted_ids_v2"] = set()
+    if "auto_attempted_ids" not in st.session_state:
+        st.session_state["auto_attempted_ids"] = set()
 
-    attempted_ids = st.session_state["auto_attempted_ids_v2"]
+    attempted_ids = st.session_state["auto_attempted_ids"]
     pending = []
 
     for complaint in complaints:
@@ -605,13 +627,7 @@ def analyze_pending_complaints(client, complaints):
         if not database_id:
             continue
 
-        department_value = normalize_department(complaint.get("department"))
-        needs_reclassification = (
-            is_pending_ai(complaint)
-            or department_value == NEEDS_REVIEW
-            or str(complaint.get("department") or "").strip() == "بانتظار تحديد القسم"
-        )
-        if not needs_reclassification:
+        if not is_pending_ai(complaint):
             continue
 
         if database_id in attempted_ids:
@@ -816,39 +832,11 @@ def get_complaint_image(client, image_path):
         return None
 
 
-def get_complaint_image_for_table(client, image_path):
-    """Return a browser-renderable image URL for Streamlit's ImageColumn."""
-    image_data = get_complaint_image(client, image_path)
-
-    if not image_data:
-        return None
-
-    # Public/external image URL can be used directly.
-    if isinstance(image_data, str):
-        return image_data
-
-    if not isinstance(image_data, bytes):
-        return None
-
-    # Detect common image formats so the data URI has the right MIME type.
-    if image_data.startswith(b"\x89PNG\r\n\x1a\n"):
-        mime_type = "image/png"
-    elif image_data.startswith(b"RIFF") and image_data[8:12] == b"WEBP":
-        mime_type = "image/webp"
-    elif image_data.startswith(b"GIF8"):
-        mime_type = "image/gif"
-    else:
-        mime_type = "image/jpeg"
-
-    encoded = base64.b64encode(image_data).decode("ascii")
-    return f"data:{mime_type};base64,{encoded}"
-
-
 # =====================================================
 # 14. EXCEL EXPORT
 # =====================================================
 
-def create_excel_report(complaints, client):
+def create_excel_report(complaints):
     export_rows = []
 
     for complaint in complaints:
@@ -856,6 +844,7 @@ def create_excel_report(complaints, client):
             complaint.get("department"),
             complaint.get("language")
         )
+
         export_rows.append({
             "رقم الشكوى / Complaint ID": complaint.get("_display_number"),
             "اسم النزيل / Guest Name": get_value(complaint, "guest_name"),
@@ -865,20 +854,27 @@ def create_excel_report(complaints, client):
             "الشكوى / Complaint": get_value(complaint, "complaint"),
             "القسم / Department": department_export,
             "الموظف المذكور / Reported Employee": get_value(complaint, "responsible_person"),
-            "الصورة / Image": "الصورة مرفقة" if complaint.get("image_path") else "لا توجد صورة"
+            "المرفق / Attachment": "نعم" if complaint.get("image_path") else "لا"
         })
 
     df = pd.DataFrame(export_rows)
     buffer = BytesIO()
 
     with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
-        df.to_excel(writer, index=False, sheet_name="Complaints")
-        ws = writer.sheets["Complaints"]
+        df.to_excel(writer, index=False, sheet_name="الشكاوى")
+        ws = writer.sheets["الشكاوى"]
 
-        white, navy, gold, blue = "FFFFFF", "18324B", "C5A46D", "DCEFFC"
+        white = "FFFFFF"
+        navy = "18324B"
+        gold = "C5A46D"
+        blue = "DCEFFC"
 
         if ws.max_row >= 2:
-            table = Table(displayName="ComplaintsTable", ref=ws.dimensions)
+            table = Table(
+                displayName="جدول_الشكاوى",
+                ref=ws.dimensions
+            )
+
             table.tableStyleInfo = TableStyleInfo(
                 name="TableStyleMedium2",
                 showFirstColumn=False,
@@ -886,62 +882,74 @@ def create_excel_report(complaints, client):
                 showRowStripes=True,
                 showColumnStripes=False
             )
+
             ws.add_table(table)
 
         for cell in ws[1]:
-            cell.font = Font(name="Arial", size=12, bold=True, color=white)
-            cell.fill = PatternFill(fill_type="solid", fgColor=navy)
-            cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-            cell.border = Border(bottom=Side(style="medium", color=gold))
+            cell.font = Font(
+                name="Arial",
+                size=12,
+                bold=True,
+                color=white
+            )
+
+            cell.fill = PatternFill(
+                fill_type="solid",
+                fgColor=navy
+            )
+
+            cell.alignment = Alignment(
+                horizontal="center",
+                vertical="center",
+                wrap_text=True
+            )
+
+            cell.border = Border(
+                bottom=Side(style="medium", color=gold)
+            )
 
         for row in ws.iter_rows(min_row=2):
             for cell in row:
-                cell.font = Font(name="Arial", size=11, color=navy)
-                cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-                if cell.row % 2 == 0:
-                    cell.fill = PatternFill(fill_type="solid", fgColor=blue)
-            ws.row_dimensions[row[0].row].height = 78
+                cell.font = Font(
+                    name="Arial",
+                    size=11,
+                    color=navy
+                )
 
-        widths = {"A": 20, "B": 25, "C": 15, "D": 20, "E": 25, "F": 55, "G": 30, "H": 28, "I": 22}
+                cell.alignment = Alignment(
+                    horizontal="center",
+                    vertical="center",
+                    wrap_text=True
+                )
+
+                if cell.row % 2 == 0:
+                    cell.fill = PatternFill(
+                        fill_type="solid",
+                        fgColor=blue
+                    )
+
+            ws.row_dimensions[row[0].row].height = 55
+
+        widths = {
+            "A": 20,
+            "B": 25,
+            "C": 15,
+            "D": 20,
+            "E": 25,
+            "F": 55,
+            "G": 30,
+            "H": 28,
+            "I": 18
+        }
+
         for column, width in widths.items():
             ws.column_dimensions[column].width = width
-
-        # إدراج الصورة نفسها داخل ملف Excel لكل شكوى.
-        for excel_row, complaint in enumerate(complaints, start=2):
-            image_path = complaint.get("image_path")
-            if not image_path:
-                continue
-
-            try:
-                image_data = get_complaint_image(client, image_path)
-
-                if isinstance(image_data, str) and image_data.startswith(("https://", "http://")):
-                    try:
-                        import requests
-                        response = requests.get(image_data, timeout=15)
-                        response.raise_for_status()
-                        image_data = response.content
-                    except Exception:
-                        image_data = None
-
-                if not isinstance(image_data, bytes) or not image_data:
-                    ws.cell(row=excel_row, column=9).value = "تعذر تحميل الصورة"
-                    continue
-
-                excel_image = XLImage(BytesIO(image_data))
-                scale = min(125 / excel_image.width, 85 / excel_image.height, 1)
-                excel_image.width = int(excel_image.width * scale)
-                excel_image.height = int(excel_image.height * scale)
-                excel_image.anchor = f"I{excel_row}"
-                ws.add_image(excel_image)
-
-            except Exception:
-                ws.cell(row=excel_row, column=9).value = "تعذر تحميل الصورة"
 
         ws.sheet_view.rightToLeft = True
         ws.freeze_panes = "A2"
         ws.sheet_view.showGridLines = False
         ws.row_dimensions[1].height = 45
+
         ws.sheet_properties.pageSetUpPr.fitToPage = True
         ws.page_setup.fitToWidth = 1
         ws.page_setup.fitToHeight = 0
@@ -961,7 +969,7 @@ def dashboard(client):
     show_logo()
 
     st.markdown(
-        '<div class="hotel-title">AL SHOHADA HOTEL</div>',
+        '<div class="hotel-title">فندق الشهداء</div>',
         unsafe_allow_html=True
     )
 
@@ -986,22 +994,7 @@ def dashboard(client):
         "تحديث البيانات",
         use_container_width=True
     ):
-        st.session_state["auto_attempted_ids_v2"] = set()
-        st.rerun()
-
-    if st.sidebar.button(
-        "تسجيل الخروج",
-        use_container_width=True
-    ):
-        try:
-            client.auth.sign_out()
-        except Exception:
-            pass
-
-        st.session_state.pop("access_token", None)
-        st.session_state.pop("refresh_token", None)
-        st.session_state.pop("auto_attempted_ids_v2", None)
-
+        st.session_state["auto_attempted_ids"] = set()
         st.rerun()
 
     # LOAD DATA
@@ -1028,10 +1021,10 @@ def dashboard(client):
     ]
 
     if failed_complaints:
-        with st.expander("تفاصيل أخطاء التصنيف"):
+        with st.expander("Analysis Errors | تفاصيل أخطاء التحليل"):
             for complaint in failed_complaints:
                 st.write(
-                    f"Complaint #{complaint.get('_display_number')}"
+                    f"الشكوى رقم {complaint.get('_display_number')}"
                 )
 
                 st.error(
@@ -1099,7 +1092,7 @@ def dashboard(client):
 
     with second:
         st.metric(
-            "بانتظار تحديد القسم",
+            "Pending / Review | بانتظار تحديد القسم",
             pending_count
         )
 
@@ -1113,7 +1106,7 @@ def dashboard(client):
 
     with fourth:
         st.metric(
-            "النسبة المئوية",
+            "Percentage | النسبة المئوية",
             f"{top_percentage:.1f}%"
         )
 
@@ -1140,9 +1133,9 @@ def dashboard(client):
             )
 
             stats_data.append({
-                "القسم": department_arabic(department),
+                "القسم": department_bilingual(department),
                 "عدد الشكاوى": count,
-                "النسبة": f"{percentage:.1f}%"
+                "Percentage | النسبة": f"{percentage:.1f}%"
             })
 
         st.dataframe(
@@ -1165,7 +1158,7 @@ def dashboard(client):
 
     search = st.text_input(
         "البحث",
-        placeholder="البحث بالاسم أو رقم الغرفة أو الجوال أو نص الشكوى..."
+        placeholder="ابحثي بالاسم أو رقم الغرفة أو الجوال أو نص الشكوى..."
     )
 
     available_departments = sorted({
@@ -1224,36 +1217,30 @@ def dashboard(client):
         table_data = []
 
         for complaint in filtered:
-            department_display = department_arabic(
-                complaint.get("department")
+            department_display = department_for_language(
+                complaint.get("department"),
+                complaint.get("language")
             )
 
-            image_for_table = get_complaint_image_for_table(
-                client,
-                complaint.get("image_path")
+            has_image = bool(
+                str(complaint.get("image_path") or "").strip()
             )
 
             table_data.append({
                 "رقم الشكوى": complaint.get("_display_number"),
                 "اسم النزيل": get_value(complaint, "guest_name"),
-                "رقم الغرفة": get_value(complaint, "room_number", "room"),
-                "رقم الجوال": get_value(complaint, "mobile"),
-                "التاريخ والوقت": format_datetime(complaint.get("created_at")),
+                "Room | رقم الغرفة": get_value(complaint, "room_number", "room"),
+                "Mobile | رقم الهاتف": get_value(complaint, "mobile"),
+                "Date & Time | التاريخ": format_datetime(complaint.get("created_at")),
                 "الشكوى": get_value(complaint, "complaint"),
                 "القسم": department_display,
-                "الصورة": image_for_table,
-                "الموظف المذكور": get_value(complaint, "responsible_person")
+                "AI Status | حالة التحليل": get_value(complaint, "ai_status", default="Pending"),
+                "Attachment | المرفق": "📷 مرفق" if has_image else "لا يوجد",
+                "Reported Employee | الموظف المذكور": get_value(complaint, "responsible_person")
             })
 
         st.dataframe(
             pd.DataFrame(table_data),
-            column_config={
-                "الصورة": st.column_config.ImageColumn(
-                    "الصورة",
-                    help="صورة الشكوى المرفقة",
-                    width="small"
-                )
-            },
             use_container_width=True,
             hide_index=True,
             height=500
@@ -1270,13 +1257,13 @@ def dashboard(client):
         complaint_options = {
             (
                 f"الشكوى رقم {item.get('_display_number')} — "
-                f"{get_value(item, 'guest_name', default='Guest')}"
+                f"{get_value(item, 'guest_name', default='نزيل')}"
             ): item
             for item in filtered
         }
 
         selected_complaint_label = st.selectbox(
-            "اختر رقم الشكوى",
+            "اختاري رقم الشكوى",
             list(complaint_options.keys()),
             index=0,
             key="selected_complaint_details"
@@ -1294,7 +1281,7 @@ def dashboard(client):
         guest_name = get_value(
             complaint,
             "guest_name",
-            default="نزيل"
+            default="Guest"
         )
 
         st.markdown("---")
@@ -1331,13 +1318,24 @@ def dashboard(client):
                 format_datetime(complaint.get("created_at"))
             )
 
+            st.write("**حالة التصنيف:**")
+            st.write(
+                get_value(
+                    complaint,
+                    "ai_status",
+                    default="Pending"
+                )
+            )
+
             st.write("**القسم:**")
 
             if needs_manager_review(complaint):
                 st.warning("بانتظار تحديد القسم")
             else:
                 st.success(
-                    department_arabic(complaint.get("department"))
+                    department_bilingual(
+                        complaint.get("department")
+                    )
                 )
 
         # ---------------------------------------------
@@ -1345,7 +1343,7 @@ def dashboard(client):
         # ---------------------------------------------
 
         st.divider()
-        st.markdown("**تحديد القسم**")
+        st.markdown("**القسم**")
 
         current_department = normalize_department(
             complaint.get("department")
@@ -1359,19 +1357,19 @@ def dashboard(client):
         current_index = department_options.index(current_department)
 
         selected_department_to_save = st.selectbox(
-            "اختر القسم الصحيح",
+            "Choose the correct department | اختاري القسم الصحيح",
             department_options,
             index=current_index,
             format_func=lambda value: (
-                "بانتظار تحديد القسم"
+                "Needs Review | بانتظار تحديد القسم"
                 if value == NEEDS_REVIEW
-                else department_arabic(value)
+                else department_bilingual(value)
             ),
             key=f"department_choice_{database_id}"
         )
 
         if st.button(
-            "حفظ القسم",
+            "SAVE DEPARTMENT | حفظ القسم",
             key=f"save_department_{database_id}",
             use_container_width=True
         ):
@@ -1403,6 +1401,15 @@ def dashboard(client):
             )
         )
 
+        st.write("**ملاحظات المدير:**")
+        st.write(
+            get_value(
+                complaint,
+                "manager_notes",
+                default="لا توجد ملاحظات"
+            )
+        )
+
         # IMAGE ATTACHMENT
         st.divider()
         st.write("**المرفق:**")
@@ -1427,7 +1434,7 @@ def dashboard(client):
                     "تحققي من مسار الصورة وصلاحيات Storage."
                 )
                 st.caption(
-                    f"مسار الصورة: {clean_image_path(image_path)}"
+                    f"Image path: {clean_image_path(image_path)}"
                 )
         else:
             st.info("لا توجد صورة مرفقة لهذه الشكوى.")
@@ -1445,7 +1452,7 @@ def dashboard(client):
     """, unsafe_allow_html=True)
 
     if complaints:
-        excel_data = create_excel_report(complaints, client)
+        excel_data = create_excel_report(complaints)
 
         st.download_button(
             label="تحميل تقرير إكسل",
@@ -1469,12 +1476,10 @@ if (
     not st.session_state.get("access_token")
     or not st.session_state.get("refresh_token")
 ):
-    login_page()
-
+    authenticated_client = login_page()
 else:
     authenticated_client = get_authenticated_client()
-
     if authenticated_client is None:
-        login_page()
-    else:
-        dashboard(authenticated_client)
+        authenticated_client = login_page()
+
+dashboard(authenticated_client)
