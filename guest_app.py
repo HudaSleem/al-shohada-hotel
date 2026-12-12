@@ -395,16 +395,12 @@ def save_complaint(
             "updated_at": complaint_date
         }
 
-        response = supabase.table(
+supabase.table(
             "complaints"
         ).insert(
-            record
+            record,
+            returning="minimal"
         ).execute()
-
-        if not response.data:
-            raise RuntimeError(
-                "The complaint was not saved."
-            )
 
         return True
 
