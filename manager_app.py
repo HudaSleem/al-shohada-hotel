@@ -250,7 +250,7 @@ hr {
     }
 
     .logo-container img {
-        width: 210px;
+        width: 245px;
     }
 
     .logo-container {
