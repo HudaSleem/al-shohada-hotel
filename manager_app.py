@@ -278,6 +278,32 @@ footer,
 .block-container {
     padding-top: 1rem !important;
 }
+/* Hide Streamlit footer and floating controls */
+footer {
+    visibility: hidden !important;
+    display: none !important;
+}
+
+#MainMenu {
+    visibility: hidden !important;
+    display: none !important;
+}
+
+div[data-testid="stStatusWidget"] {
+    display: none !important;
+}
+
+div[data-testid="stDecoration"] {
+    display: none !important;
+}
+
+.viewerBadge_container__1QSob {
+    display: none !important;
+}
+
+.viewerBadge_link__qRIco {
+    display: none !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
