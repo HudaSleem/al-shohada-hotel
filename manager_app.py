@@ -419,7 +419,7 @@ def create_excel_report(complaints):
 
 def dashboard(client):
     show_logo()
-    st.markdown('<div class="hotel-title">فندق الشهداء</div>', unsafe_allow_html=True)
+    st.markdown('<div class="hotel-title">AL SHOHADA HOTEL</div>', unsafe_allow_html=True)
     st.markdown('<div class="hotel-subtitle">BY PALM RICH | MAKKAH</div>', unsafe_allow_html=True)
     st.markdown('<div class="page-title">لوحة تحكم المدير</div><div class="page-title-line"></div>', unsafe_allow_html=True)
 
