@@ -521,7 +521,7 @@ def dashboard(client):
 
     metric1, metric2, metric3 = st.columns(3)
     metric1.metric("إجمالي الشكاوي", total)
-    metric2.metric("القسم الأكثر استقبالاً", top_name)
+    metric2.metric("القسم الأكثر تكراراً للشكاوي", top_name)
     metric3.metric("نسبة القسم الأعلى", f"{top_percentage:.1f}%")
 
     st.divider()
