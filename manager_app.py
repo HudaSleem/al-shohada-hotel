@@ -63,9 +63,9 @@ html, body, [class*="css"] {
 .stApp {
     background: linear-gradient(
         135deg,
-        #B8D2E8 0%,
-        #C8D9E7 50%,
-        #DCE6EF 100%
+        #F0F0F0 0%,
+        #E5E5E5 50%,
+        #F5F5F5 100%
     ) !important;
 }
 
