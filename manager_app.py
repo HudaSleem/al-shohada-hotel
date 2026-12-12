@@ -681,15 +681,27 @@ def analyze_pending_complaints(client, complaints):
 
             if department == NEEDS_REVIEW:
                 needs_review_count += 1
+                classification_status = "Needs Review"
+                department = NEEDS_REVIEW
             else:
                 department = normalize_department(department)
+                classification_status = "Completed"
 
             client.table("complaints").update({
                 "department": department,
-                "ai_status": "Completed",
+                "ai_status": classification_status,
                 "analysis_error": None
             }).eq("id", database_id).execute()
 
+            # IMPORTANT: update the in-memory row too. The dashboard renders
+            # this same list later in the run; without this assignment it can
+            # show the old department beside the newly saved AI status.
+            complaint["department"] = department
+            complaint["ai_status"] = classification_status
+            complaint["analysis_error"] = None
+
+            # Count successfully processed records separately from records
+            # that received a confident department assignment.
             completed += 1
 
         except Exception as error:
@@ -700,8 +712,11 @@ def analyze_pending_complaints(client, complaints):
                     "ai_status": "Failed",
                     "analysis_error": str(error)[:500]
                 }).eq("id", database_id).execute()
+                complaint["ai_status"] = "Failed"
+                complaint["analysis_error"] = str(error)[:500]
             except Exception:
-                pass
+                complaint["ai_status"] = "Failed"
+                complaint["analysis_error"] = str(error)[:500]
 
         finally:
             attempted_ids.add(database_id)
@@ -712,7 +727,11 @@ def analyze_pending_complaints(client, complaints):
     progress.empty()
 
     if completed:
-        st.success(f"اكتمل تصنيف {completed} شكوى.")
+        assigned_count = completed - needs_review_count
+        st.success(
+            f"تم تحليل {completed} شكوى: تم تحديد القسم لـ {assigned_count}، "
+            f"وتحتاج {needs_review_count} إلى مراجعة المدير."
+        )
 
     if needs_review_count:
         st.warning(
