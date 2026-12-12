@@ -1066,7 +1066,7 @@ def dashboard(client):
     """, unsafe_allow_html=True)
 
     # SIDEBAR
-    st.sidebar.title("فندق الشهداء")
+    st.sidebar.title("AL SHOHADA HOTEL")
     st.sidebar.subheader("لوحة المدير")
     st.sidebar.divider()
 
