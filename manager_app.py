@@ -244,13 +244,13 @@ def login_page():
         response = client.auth.sign_in_with_password({"email": email, "password": password})
         session = response.session
         if not session:
-            st.error("تعذر إنشاء جلسة المدير. تحققي من بيانات المدير في Secrets.")
+            st.error("تعذر إنشاء جلسة المدير. يرجى التحقق من بيانات المدير في Secrets.")
             st.stop()
         st.session_state["access_token"] = session.access_token
         st.session_state["refresh_token"] = session.refresh_token
         return client
     except Exception as error:
-        st.error("تعذر الدخول التلقائي إلى لوحة المدير. تحققي من MANAGER_EMAIL و MANAGER_PASSWORD.")
+        st.error("تعذر الدخول التلقائي إلى لوحة المدير. يرجى التحقق من MANAGER_EMAIL و MANAGER_PASSWORD.")
         st.caption(str(error))
         st.stop()
 
@@ -274,7 +274,7 @@ def save_complaint_status(client, complaint_id, selected_arabic_status):
         .execute()
     )
     if not response.data:
-        raise RuntimeError("لم يتم تأكيد حفظ الحالة. تحققي من صلاحيات المدير على جدول الشكاوى.")
+        raise RuntimeError("لم يتم تأكيد حفظ الحالة. يرجى التحقق من صلاحيات المدير على جدول الشكاوى.")
     return True
 
 
@@ -284,7 +284,7 @@ def save_complaint_status(client, complaint_id, selected_arabic_status):
 
 def save_department_correction(client, complaint_id, selected_department):
     if selected_department not in DEPARTMENTS:
-        raise ValueError("يرجى اختيار قسم صحيح من القائمة.")
+        raise ValueError("يرجى تحديد قسم صحيح من القائمة.")
     response = (
         client.table("complaints")
         .update({"department": selected_department, "ai_status": "Completed", "analysis_error": None})
@@ -292,7 +292,7 @@ def save_department_correction(client, complaint_id, selected_department):
         .execute()
     )
     if not response.data:
-        raise RuntimeError("لم يتم تأكيد حفظ تعديل القسم. تحققي من صلاحيات المدير.")
+        raise RuntimeError("لم يتم تأكيد حفظ تعديل القسم. يرجى التحقق من صلاحيات المدير.")
     return True
 
 
@@ -460,7 +460,7 @@ def dashboard(client):
 
     st.divider()
     st.markdown('<div class="section-heading">سجل الشكاوى</div>', unsafe_allow_html=True)
-    search = st.text_input("البحث", placeholder="ابحثي بالاسم أو رقم الغرفة أو الجوال أو نص الشكوى...")
+    search = st.text_input("البحث", placeholder="البحث بالاسم أو رقم الغرفة أو رقم الجوال أو نص الشكوى...")
     available_departments = sorted({normalize_department(c.get("department")) for c in complaints if normalize_department(c.get("department")) != "Needs Review"})
     selected_department = st.selectbox(
         "تصفية حسب القسم",
@@ -517,7 +517,7 @@ def dashboard(client):
                 "معرّف الشكوى": None,
                 "حالة الشكوى": st.column_config.SelectboxColumn(
                     "حالة الشكوى",
-                    help="اختاري الحالة المناسبة لكل شكوى.",
+                    help="يمكن تحديد الحالة المناسبة لكل شكوى.",
                     options=STATUS_VALUES,
                     required=True
                 ),
@@ -546,17 +546,17 @@ def dashboard(client):
                     st.success(f"تم حفظ حالة {len(changes)} شكوى بنجاح.")
                     st.rerun()
                 except Exception as error:
-                    st.error("تعذر حفظ بعض الحالات. تحققي من الاتصال وصلاحيات المدير.")
+                    st.error("تعذر حفظ بعض الحالات. يرجى التحقق من الاتصال وصلاحيات المدير.")
                     st.caption(str(error))
 
-        st.caption("لتغيير الحالة: اضغطي على خانة «حالة الشكوى» في صف الشكوى، اختاري الحالة، ثم اضغطي «حفظ حالات الشكاوى».")
+        st.caption("لتغيير الحالة: اضغط على خانة «حالة الشكوى» في صف الشكوى، وحدد الحالة المطلوبة، ثم اضغط «حفظ حالات الشكاوى».")
 
         st.markdown("### تفاصيل الشكوى")
         complaint_options = {
             f"الشكوى رقم {item.get('_display_number')} — {get_value(item, 'guest_name', default='نزيل')}": item
             for item in filtered
         }
-        selected_label = st.selectbox("اختاري رقم الشكوى", list(complaint_options.keys()), key="selected_complaint_details")
+        selected_label = st.selectbox("تحديد رقم الشكوى", list(complaint_options.keys()), key="selected_complaint_details")
         complaint = complaint_options[selected_label]
         display_number = complaint.get("_display_number", complaint.get("id"))
         database_id = complaint.get("id")
@@ -581,7 +581,7 @@ def dashboard(client):
         if current_department not in department_options:
             current_department = "Needs Review"
         selected_department_to_save = st.selectbox(
-            "اختاري القسم الصحيح",
+            "تحديد القسم الصحيح",
             department_options,
             index=department_options.index(current_department),
             format_func=lambda value: "بانتظار تحديد القسم" if value == "Needs Review" else department_bilingual(value),
@@ -596,7 +596,7 @@ def dashboard(client):
                     st.success("تم حفظ القسم بنجاح.")
                     st.rerun()
                 except Exception as error:
-                    st.error("تعذر حفظ القسم. حاولي مرة أخرى.")
+                    st.error("تعذر حفظ القسم. يرجى المحاولة مرة أخرى.")
                     st.caption(str(error))
 
         st.divider()
@@ -613,7 +613,7 @@ def dashboard(client):
             if image_data is not None:
                 st.image(image_data, caption="صورة الشكوى", use_container_width=True)
             else:
-                st.error("تعذر تحميل الصورة من التخزين. تحققي من مسار الصورة وصلاحيات Storage.")
+                st.error("تعذر تحميل الصورة من التخزين. يرجى التحقق من مسار الصورة وصلاحيات Storage.")
                 st.caption(f"مسار الصورة: {clean_image_path(image_path)}")
         else:
             st.info("لا توجد صورة مرفقة لهذه الشكوى.")
