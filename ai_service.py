@@ -257,6 +257,235 @@ MEDIUM_WEIGHT = {
 }
 
 
+
+# Very strong department-specific vocabulary. These indicators carry more
+# weight than general context words and cover common Saudi colloquial forms.
+ULTRA_WEIGHT = {
+    "Food and Beverage": [
+        "مطعم", "مطاعم", "بوفيه", "بوفيهات", "فطور", "افطار", "غداء", "عشاء",
+        "وجبة", "وجبات", "اكل", "طعام", "مشروبات", "مشروب", "قهوة", "عصير",
+        "نادل", "ويتر", "جرسون", "شيف", "طباخ", "صحن", "طبق", "كوب", "كاس",
+        "الاكل بارد", "الاكل ني", "الاكل مالح", "الاكل فاسد", "تسمم غذائي",
+        "food", "restaurant", "buffet", "breakfast", "lunch", "dinner", "waiter", "chef"
+    ],
+    "Housekeeping": [
+        "مناشف", "منشفه", "فوط", "فوطه", "مناديل", "ورق حمام", "شراشف", "شرشف",
+        "ملايات", "ملاءه", "مخده", "مخدات", "بطانيه", "بطانيات", "صابون", "شامبو",
+        "لوشن", "مستلزمات الحمام", "تنظيف الغرفه", "تنظيف الحمام", "نظافه الغرفه",
+        "غرفتي وسخه", "الحمام وسخ", "الحمام يحتاج تنظيف", "الغرفه ما تنظفت", "الغرفه مو نظيفه",
+        "housekeeping", "towel", "towels", "tissue", "tissues", "bedsheet", "bedsheets", "pillowcase"
+    ],
+    "Maintenance": [
+        "مكيف", "مكيفات", "تكييف", "كهرباء", "كهربا", "لمبه", "لمبات", "اناره", "فيش",
+        "افياش", "سخان", "حنفيه", "خلاط", "سيفون", "بلاعه", "ماسوره", "تسريب", "تهريب موية",
+        "دش", "شاور", "شطاف", "قفل الباب", "كالون", "باب مكسور", "شباك", "قزاز", "ريموت",
+        "تلفزيون خربان", "ثلاجه خربانه", "مكيف ما يبرد", "air conditioner", "aircon", "plumbing", "electrical"
+    ],
+    "Reception": [
+        "كاونتر", "موظف استقبال", "موظفه استقبال", "استقبال", "تسجيل دخول", "تسجيل خروج",
+        "تشيك ان", "تشيك اوت", "بطاقه الغرفه", "مفتاح الغرفه", "فاتوره", "ايصال", "كاشير",
+        "دفع", "سداد", "تأمين الغرفه", "استرجاع مبلغ", "خصم مرتين", "مبلغ اضافي", "حساب الغرفه",
+        "front desk", "reception desk", "check in", "check out", "invoice", "receipt", "cashier"
+    ],
+    "Room Service": [
+        "خدمه الغرف", "طلبات الغرفه", "طلب للغرفه", "توصيل للغرفه", "جيبوا الطلب للغرفه",
+        "وصلوا الاكل للغرفه", "طلب اكل للغرفه", "طلب مشروب للغرفه", "صينيه للغرفه",
+        "ملاعق للغرفه", "صحون للغرفه", "ice to my room", "water to my room", "room service", "in room dining"
+    ],
+    "Telephone and Central": [
+        "سنترال", "اوبريتر", "اوبريتور", "تلفون", "تليفون", "هاتف", "تحويله", "تحويله الهاتف",
+        "خط الهاتف", "مكالمة ايقاظ", "اتصال الغرفه", "هاتف الغرفه", "التلفون ما يشتغل",
+        "telephone", "operator", "switchboard", "extension", "wake up call", "room phone"
+    ],
+    "Bell Desk": [
+        "شنطه", "شنط", "شنطتي", "شنطنا", "حقائب", "حقيبه", "امتعه", "عفش", "عفشي",
+        "عامل شنط", "حمال شنط", "حمل الحقائب", "عربه شنط", "تخزين الشنط", "توصيل الشنط",
+        "نقل العفش", "luggage", "baggage", "suitcase", "porter", "bell desk", "luggage trolley"
+    ],
+    "Security": [
+        "سرقه", "سرق", "انسرق", "انسرقت", "مسروق", "مسروقه", "تحرش", "متحرش", "تهديد",
+        "هددني", "اعتداء", "اعتدى", "ضرب", "مضاربه", "شجار", "شخص غريب", "شخص مشبوه",
+        "دخل غرفتي", "دخول بدون اذن", "انتهاك الخصوصيه", "حارس امن", "امن وسلامه", "حريق", "دخان",
+        "theft", "stolen", "harassment", "threat", "assault", "security guard", "unauthorized entry"
+    ],
+    "Laundry": [
+        "مغسله", "مغسلة", "غسيل", "غسيل ملابس", "غسيل ثياب", "ملابسي", "ثوبي", "ثياب",
+        "كوي", "مكوى", "تنظيف جاف", "بقع الملابس", "ملابس ضاعت", "ملابسي ضاعت", "ملابسي ما رجعت",
+        "ملابس انكمشت", "حرقوا ملابسي", "laundry", "dry cleaning", "ironing", "clothes washing"
+    ],
+    "Information Technology": [
+        "واي فاي", "وايفاي", "واي فاي", "wifi", "wi fi", "انترنت", "نت", "شبكه", "شبكات",
+        "باسورد الشبكه", "كلمه مرور الواي فاي", "كمبيوتر", "لابتوب", "طابعه", "سيرفر", "نظام الفندق",
+        "التطبيق", "الايميل", "البريد الالكتروني", "دعم فني", "تقنيه المعلومات", "network", "internet", "printer", "software"
+    ],
+    "Parking": [
+        "موقف", "مواقف", "مواقف سيارات", "سيارتي", "السياره", "سياره", "فاليه", "فاليت",
+        "صف السيارات", "مفتاح السياره", "جيبوا سيارتي", "استلام السياره", "تسليم السياره",
+        "خدش السياره", "المواقف فل", "parking", "valet", "car park", "vehicle", "parking space"
+    ],
+    "Guest Relations": [
+        "علاقات النزلاء", "شكوى", "شكاوى", "اشتكي", "اشتكيت", "تعويض", "اعتذار", "مدير الفندق",
+        "اكلم المدير", "المسؤول", "سوء التعامل", "تعامل سيء", "اسلوب الموظف", "موظف قليل ادب",
+        "تجربه سيئه", "مو راضي", "غير راضي", "غير راضيه", "الخدمه سيئه", "customer service", "compensation", "guest relations"
+    ],
+    "Reservations": [
+        "حجز", "حجزي", "حجوزات", "احجز", "احجز غرفه", "تعديل الحجز", "تغيير الحجز", "الغاء الحجز",
+        "تمديد الحجز", "تأكيد الحجز", "رقم الحجز", "مرجع الحجز", "موعد الحجز", "تاريخ الحجز",
+        "حجز مكرر", "حجز مزدوج", "booking", "reservation", "booking confirmation", "cancel booking", "modify reservation"
+    ],
+    "Public Areas": [
+        "لوبي", "البهو", "ردهة", "ممر", "ممرات", "مصعد", "اسانسير", "درج", "سلم", "مدخل الفندق",
+        "حمام عام", "دورات المياه العامه", "مصلى", "صاله الانتظار", "جلسات عامه", "سجاد اللوبي",
+        "hotel lobby", "public restroom", "hallway", "corridor", "elevator", "lobby", "public area"
+    ],
+    "Other Services": [
+        "خدمه غير موجوده", "قسم غير موجود", "طلب عام", "استفسار عام", "مساعده عامه", "خدمات اخرى",
+        "other service", "general inquiry", "service not listed", "miscellaneous request"
+    ],
+}
+
+# Strong multi-word intents receive the highest score. These phrases are
+# intentionally specific; generic words such as "طلب" and "مشكلة" are not anchors.
+VERY_STRONG_PHRASES = {
+    "Food and Beverage": [
+        "الاكل بارد", "الاكل فاسد", "الاكل ني", "الوجبه بارده", "طلب المطعم غلط", "البوفيه فاضي",
+        "تسمم غذائي", "food poisoning", "food is cold", "wrong restaurant order"
+    ],
+    "Housekeeping": [
+        "احتاج احد ينظف الحمام", "احتاج احد يجي ينظف الحمام", "مافي مناديل بالغرفه", "مافي مناشف بالغرفه",
+        "الغرفه ما تنظفت", "تغيير الشراشف", "احتاج تغيير الشراشف", "الحمام يحتاج تنظيف", "no towels in my room", "room was not cleaned"
+    ],
+    "Maintenance": [
+        "المكيف ما يبرد", "المكيف يطلع هواء حار", "الكهرباء تفصل", "المويه ما تنزل", "السيفون ما يشتغل",
+        "فيه تسريب موية", "المكيف خربان", "air conditioner is not cooling", "water is leaking"
+    ],
+    "Reception": [
+        "موظف الاستقبال ما يرد", "الغرفه مو جاهزه عند الوصول", "خصموا المبلغ مرتين", "الفاتوره فيها خطا",
+        "بطاقه الغرفه ما تفتح", "long check in queue", "charged me twice"
+    ],
+    "Room Service": [
+        "طلبت اكل للغرفه وما وصل", "طلبت موية للغرفه وما وصلت", "الطلب ما وصل للغرفه", "خدمه الغرف تاخرت",
+        "room service order never arrived", "deliver food to my room"
+    ],
+    "Telephone and Central": [
+        "تلفون الغرفه ما يشتغل", "ما اقدر اتصل من تلفون الغرفه", "السنترال ما يرد", "مكالمة الايقاظ ما جت",
+        "room telephone is not working", "operator does not answer"
+    ],
+    "Bell Desk": [
+        "شنطي ما وصلت الغرفه", "ما وصلوا شنطي", "احتاج احد يشيل الشنط", "ابغى عامل شنط", "جيبوا الشنط للغرفه",
+        "my luggage has not arrived", "bring my bags to my room"
+    ],
+    "Security": [
+        "انسرقت شنطتي", "سرقوا اغراضي", "دخلوا غرفتي بدون اذني", "احد تحرش فيني", "احد هددني", "اشعر اني غير امن",
+        "my belongings were stolen", "someone entered my room without permission"
+    ],
+    "Laundry": [
+        "ملابسي ضاعت من المغسله", "ملابسي ما رجعت من المغسله", "رجعوا ملابسي متسخه", "حرقوا ملابسي بالكوي",
+        "my clothes were lost by laundry", "laundry has not returned my clothes"
+    ],
+    "Information Technology": [
+        "الواي فاي ما يشتغل", "النت يفصل كل شوي", "ما اقدر اتصل بالشبكه", "الطابعه ما تطبع", "نظام الفندق معلق",
+        "wifi keeps disconnecting", "cannot connect to the hotel wifi"
+    ],
+    "Parking": [
+        "ما لقيت موقف لسيارتي", "المواقف ممتلئه", "الفاليه تاخر في احضار السياره", "ما جابوا سيارتي",
+        "no parking available", "valet has not brought my car"
+    ],
+    "Guest Relations": [
+        "ابغى اكلم مدير الفندق", "الخدمه سيئه جدا", "تعامل الموظف غير محترم", "ابغى اقدم شكوى", "ابغى تعويض",
+        "i want to speak to the hotel manager", "staff treated me badly"
+    ],
+    "Reservations": [
+        "ابغى اغير تاريخ الحجز", "ابغى اعدل حجزي", "ابغى الغي حجزي", "ما وصلني تاكيد الحجز", "حجزت تاريخ غلط",
+        "change my reservation dates", "cancel my reservation"
+    ],
+    "Public Areas": [
+        "اللوبي مو نظيف", "الممرات وسخه", "المصعد وسخ", "حمام اللوبي وسخ", "دورات المياه العامه وسخه",
+        "the hotel lobby is dirty", "public restroom is dirty"
+    ],
+    "Other Services": [
+        "الخدمه غير موجوده بالقائمه", "ما لقيت القسم المناسب", "استفسار عام عن الفندق", "service is not listed"
+    ],
+}
+
+# Additional high-confidence natural variants discovered from practical tests.
+VERY_STRONG_PHRASES["Housekeeping"].extend([
+    "الغرفه مو مرتبه", "الغرفه غير مرتبه", "الغرفه مو نظيفه", "الغرفه وسخه",
+    "ما رتبوا الغرفه", "ما نظفوا الغرفه", "احتاج تنظيف الغرفه", "الحمام مو نظيف",
+    "الحمام يحتاج تنظيف", "ناقص مناديل", "ناقص مناشف", "مافي مناديل", "مافي مناشف",
+    "ما فيه ورق حمام", "ما فيه صابون", "ما فيه شامبو", "بدلوا الشراشف", "غيروا الملايات",
+    "fresh towels", "room is untidy", "room is messy", "missing tissues", "missing toiletries"
+])
+VERY_STRONG_PHRASES["Maintenance"].extend([
+    "السيفون خربان", "السيفون ما يسحب", "السيفون ما يشتغل", "اللمبه ما تشتغل",
+    "اللمبه محروقه", "النور ما يشتغل", "الباب ما يقفل", "الباب ما يتسكر", "القفل خربان",
+    "الحنفيه خربانه", "الشاور خربان", "الدش خربان", "المكيف حار", "المكيف يطلع حار",
+    "الكهرباء مقطوعه", "مافي كهرباء", "there is no electricity", "the toilet flush is broken",
+    "the light does not work", "the door will not close"
+])
+VERY_STRONG_PHRASES["Food and Beverage"].extend([
+    "الفطور سيء", "الغداء سيء", "العشاء سيء", "القهوه سيئه", "القهوه مره",
+    "الوجبه نيئه", "الاكل مو مستوي", "الاكل مالح", "الاكل بارد", "الطعام بارد",
+    "الطعام مو مستوي", "المشروب مو بارد", "العصير خربان", "الطلب من المطعم غلط",
+    "breakfast was bad", "coffee tastes bad", "the meal was undercooked"
+])
+VERY_STRONG_PHRASES["Room Service"].extend([
+    "ابغى موية للغرفه", "ابي موية للغرفه", "ابغى ماء للغرفه", "ابي ماء للغرفه",
+    "ابغى ثلج للغرفه", "ابغى قهوه للغرفه", "ابغى شاي للغرفه", "جيبوا موية للغرفه",
+    "جيبوا ماء للغرفه", "جيبوا الطلب للغرفه", "ارسلوا الطلب للغرفه", "طلبت موية وما وصلت",
+    "طلبت ماء وما وصل", "room water request", "please bring water to my room"
+])
+VERY_STRONG_PHRASES["Security"].extend([
+    "تعرضت للتحرش", "احد تحرش فيني", "فيه تحرش", "تم التحرش بي", "سرقوا اغراضي",
+    "اغراضي انسرقت", "احد هددني", "هددوني", "اعتدى علي", "احد ضربني", "دخل شخص غرفتي بدون اذن",
+    "someone harassed me", "i was threatened", "someone stole my belongings"
+])
+VERY_STRONG_PHRASES["Laundry"].extend([
+    "الثوب ما انكوى كويس", "الثوب مو مكوي", "ملابسي ما انكوت", "ما كوو ملابسي",
+    "ملابسي رجعت مكسره", "ملابسي رجعت متسخه", "الثوب انحرق بالكوي", "حرقوا ثوبي",
+    "غسيل الملابس تأخر", "غسيلي ما رجع", "my clothes were not ironed", "my shirt was burned"
+])
+VERY_STRONG_PHRASES["Information Technology"].extend([
+    "الواي فاي ضعيف", "الواي فاي بطيء", "النت ضعيف", "النت بطيء", "النت يفصل",
+    "الانترنت ضعيف", "الشبكه ضعيفه", "ما اقدر اشبك واي فاي", "ما اقدر اتصل بالواي فاي",
+    "كلمة سر الواي فاي غلط", "باسورد الواي فاي غلط", "wifi is weak", "wifi is slow", "internet is slow"
+])
+VERY_STRONG_PHRASES["Parking"].extend([
+    "الفاليه تأخر", "الفاليه تاخر", "الفاليه ما جاب سيارتي", "ما جابوا سيارتي",
+    "سيارتي ما وصلت", "ما لقيت موقف", "ما حصلت موقف", "المواقف فل", "المواقف مليانه",
+    "مواقف الفندق ممتلئه", "valet is late", "valet has not returned my car"
+])
+VERY_STRONG_PHRASES["Reservations"].extend([
+    "ابغى اغير تاريخ الحجز", "ابي اغير تاريخ الحجز", "ابغى اعدل تاريخ الحجز",
+    "ابي اعدل تاريخ الحجز", "ابغى الغي حجزي", "ابي الغي حجزي", "ما وصلني تاكيد الحجز",
+    "ما جاني تاكيد الحجز", "حجزت تاريخ غلط", "حجزي مو موجود", "i need to change my booking date"
+])
+VERY_STRONG_PHRASES["Reception"].extend([
+    "موظف الاستقبال ما يرد", "موظفه الاستقبال ما ترد", "انتظرت عند الاستقبال كثير",
+    "الغرفه مو جاهزه", "خصموا المبلغ مرتين", "سحبوا المبلغ مرتين", "الفاتوره غلط",
+    "بطاقة الغرفه ما تشتغل", "مفتاح الغرفه ما يفتح", "front desk is not answering"
+])
+VERY_STRONG_PHRASES["Telephone and Central"].extend([
+    "تلفون الغرفه ما يشتغل", "هاتف الغرفه ما يشتغل", "التلفون ما يشتغل", "السنترال ما يرد",
+    "الاوبريتر ما يرد", "ما اقدر اتصل من تلفون الغرفه", "المكالمة تفصل", "الخط يفصل",
+    "room phone is not working", "the operator is not answering"
+])
+VERY_STRONG_PHRASES["Bell Desk"].extend([
+    "شنطي ما وصلت", "شنطتي ما وصلت", "ما وصلوا شنطي", "احتاج احد يشيل الشنط",
+    "ابغى عامل شنط", "جيبوا شنطي للغرفه", "وصلوا الشنط للغرفه", "luggage has not arrived"
+])
+VERY_STRONG_PHRASES["Public Areas"].extend([
+    "اللوبي وسخ", "اللوبي مو نظيف", "الممرات وسخه", "المصعد وسخ", "الاسانسير وسخ",
+    "حمام اللوبي وسخ", "دورات المياه العامه وسخه", "مدخل الفندق وسخ", "مصلى الفندق مو نظيف",
+    "the hallway is dirty", "the elevator is dirty"
+])
+VERY_STRONG_PHRASES["Guest Relations"].extend([
+    "الخدمه سيئه", "تعامل الموظف غير محترم", "ما احترموني", "ابغى اكلم مدير الفندق",
+    "ابي اكلم مدير الفندق", "ابغى اقدم شكوى", "ابغى ارفع شكوى", "ابغى تعويض",
+    "تجربتي في الفندق سيئه", "i want to make a complaint", "the staff were disrespectful"
+])
+
+
 def _phrase_in_text(text, phrase):
     phrase = normalize_text(phrase)
     if not phrase:
@@ -272,14 +501,24 @@ def get_department_scores(complaint):
         return scores
 
     for department in DEPARTMENTS:
-        for phrase in HIGH_WEIGHT.get(department, []):
+        # Strongest: exact multi-word intent or highly distinctive phrase.
+        for phrase in set(VERY_STRONG_PHRASES.get(department, [])):
             if _phrase_in_text(text, phrase):
-                scores[department] += 10
-        for phrase in MEDIUM_WEIGHT.get(department, []):
+                scores[department] += 18
+        # Distinctive department vocabulary.
+        for phrase in set(ULTRA_WEIGHT.get(department, [])):
             if _phrase_in_text(text, phrase):
-                scores[department] += 3
-        # Existing RULES remain as low-weight supporting evidence.
-        for phrase in RULES.get(department, []):
+                scores[department] += 8
+        # Existing high-weight phrases.
+        for phrase in set(HIGH_WEIGHT.get(department, [])):
+            if _phrase_in_text(text, phrase):
+                scores[department] += 5
+        # Context clues only support a decision; they do not decide alone.
+        for phrase in set(MEDIUM_WEIGHT.get(department, [])):
+            if _phrase_in_text(text, phrase):
+                scores[department] += 2
+        # Existing explicit phrase rules are low-weight supporting evidence.
+        for phrase in set(RULES.get(department, [])):
             if _phrase_in_text(text, phrase):
                 scores[department] += 1
     return scores
@@ -306,11 +545,12 @@ def classify_department(complaint, language="Arabic"):
     best, best_score = ranked[0]
     second_score = ranked[1][1]
 
-    # Require at least one strong indicator or multiple supporting indicators.
-    if best_score < 6:
+    # A single highly distinctive term can classify; weak clues need more support.
+    if best_score < 8:
         return NEEDS_REVIEW
-    # If the leading department is not clearly ahead, do not guess.
-    if second_score and best_score < second_score * 1.35:
+    # A strong phrase can outweigh incidental context, but close competing
+    # evidence remains a manager-review case.
+    if second_score and best_score < second_score * 1.45:
         return NEEDS_REVIEW
     return best
 
