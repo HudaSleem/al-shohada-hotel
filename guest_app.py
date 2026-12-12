@@ -2,12 +2,8 @@ import streamlit as st
 from pathlib import Path
 from datetime import datetime, timezone
 import uuid
-import os
-import smtplib
 import base64
-from email.message import EmailMessage
 from supabase import create_client
-from ai_service import analyze_complaint
 
 
 # =====================================================
@@ -20,6 +16,7 @@ st.set_page_config(
 )
 
 BASE_DIR = Path(__file__).resolve().parent
+BUCKET_NAME = "complaint-images"
 
 
 # =====================================================
@@ -28,6 +25,7 @@ BASE_DIR = Path(__file__).resolve().parent
 
 @st.cache_resource
 def get_supabase():
+
     try:
         url = st.secrets.get("SUPABASE_URL", "")
         key = st.secrets.get("SUPABASE_KEY", "")
@@ -37,7 +35,7 @@ def get_supabase():
 
         return create_client(url, key)
 
-    except Exception:
+    except Exception as error:
         st.error(
             "تعذر الاتصال بقاعدة البيانات. "
             "يرجى مراجعة إعدادات Secrets."
@@ -49,88 +47,7 @@ supabase = get_supabase()
 
 
 # =====================================================
-# 3. OPTIONAL EMAIL NOTIFICATION
-# =====================================================
-
-def get_setting(name):
-    try:
-        value = st.secrets.get(name, "")
-        if value:
-            return str(value).strip()
-    except Exception:
-        pass
-
-    return os.getenv(name, "").strip()
-
-
-def send_manager_email(
-    guest_name,
-    room,
-    department,
-    complaint,
-    complaint_date,
-    complaint_id,
-    responsible_person="",
-    priority="Pending"
-):
-
-    smtp_host = get_setting("SMTP_HOST")
-    smtp_port = get_setting("SMTP_PORT")
-    manager_email = get_setting("MANAGER_EMAIL")
-    smtp_user = get_setting("SMTP_USER")
-    smtp_password = get_setting("SMTP_PASSWORD")
-
-    if not all([
-        smtp_host,
-        smtp_port,
-        manager_email,
-        smtp_user,
-        smtp_password
-    ]):
-        return False
-
-    try:
-        message = EmailMessage()
-
-        message["Subject"] = (
-            f"New Hotel Complaint - {complaint_id}"
-        )
-
-        message["From"] = smtp_user
-        message["To"] = manager_email
-
-        message.set_content(
-            "A new guest complaint has been received.\n\n"
-            f"Complaint ID: {complaint_id}\n"
-            f"Date: {complaint_date}\n"
-            f"Guest: {guest_name}\n"
-            f"Room: {room}\n"
-            f"Reported Employee: "
-            f"{responsible_person or 'Not provided'}\n"
-            f"Department: {department}\n"
-            f"Priority: {priority}\n\n"
-            f"Complaint:\n{complaint}\n"
-        )
-
-        with smtplib.SMTP(
-            smtp_host,
-            int(smtp_port),
-            timeout=15
-        ) as server:
-
-            server.ehlo()
-            server.starttls()
-            server.login(smtp_user, smtp_password)
-            server.send_message(message)
-
-        return True
-
-    except Exception:
-        return False
-
-
-# =====================================================
-# 4. SESSION STATE
+# 3. SESSION STATE
 # =====================================================
 
 st.session_state.setdefault("page", "welcome")
@@ -139,12 +56,11 @@ st.session_state.setdefault("guest", {})
 st.session_state.setdefault("language_choice", "English")
 st.session_state.setdefault("guest_form_submitted", False)
 st.session_state.setdefault("last_complaint_id", "")
-st.session_state.setdefault("last_ai_response", "")
-st.session_state.setdefault("last_ai_status", "")
+st.session_state.setdefault("submission_in_progress", False)
 
 
 # =====================================================
-# 5. LANGUAGE DIRECTION
+# 4. LANGUAGE DIRECTION
 # =====================================================
 
 ar = st.session_state.language == "Arabic"
@@ -179,7 +95,7 @@ st.markdown(
 
 
 # =====================================================
-# 6. LOGO
+# 5. LOGO
 # =====================================================
 
 logo_path = BASE_DIR / "logo.png"
@@ -200,7 +116,7 @@ else:
 
 
 # =====================================================
-# 7. PAGE DESIGN
+# 6. PAGE DESIGN
 # =====================================================
 
 st.markdown(
@@ -374,7 +290,7 @@ st.markdown(
 
 
 # =====================================================
-# 8. IMAGE UPLOAD TO SUPABASE STORAGE
+# 7. IMAGE UPLOAD TO SUPABASE STORAGE
 # =====================================================
 
 def upload_complaint_image(uploaded_file, complaint_id):
@@ -390,7 +306,9 @@ def upload_complaint_image(uploaded_file, complaint_id):
     content_type = uploaded_file.type
 
     if content_type not in allowed_types:
-        raise ValueError("Unsupported image format.")
+        raise ValueError(
+            "Unsupported image format."
+        )
 
     file_bytes = uploaded_file.getvalue()
 
@@ -401,16 +319,14 @@ def upload_complaint_image(uploaded_file, complaint_id):
 
     extension = allowed_types[content_type]
 
-    image_name = (
-        f"{uuid.uuid4().hex}{extension}"
-    )
+    image_name = f"{uuid.uuid4().hex}{extension}"
 
     image_path = (
         f"complaints/{complaint_id}/{image_name}"
     )
 
     supabase.storage.from_(
-        "complaint-images"
+        BUCKET_NAME
     ).upload(
         image_path,
         file_bytes,
@@ -424,7 +340,7 @@ def upload_complaint_image(uploaded_file, complaint_id):
 
 
 # =====================================================
-# 9. SAVE COMPLAINT TO SUPABASE
+# 8. SAVE COMPLAINT TO SUPABASE
 # =====================================================
 
 def save_complaint(
@@ -438,126 +354,68 @@ def save_complaint(
 
     image_path = None
 
-    # Upload image first
-    if uploaded_file is not None:
-
-        image_path = upload_complaint_image(
-            uploaded_file,
-            complaint_id
-        )
-
-    # AI analysis
-    ai_result = None
-    ai_status = "Pending"
-    analysis_error = None
-
-    try:
-
-        ai_result = analyze_complaint(
-            complaint_text,
-            language
-        )
-
-        ai_status = "Completed"
-
-    except Exception as error:
-
-        ai_status = "Pending"
-        analysis_error = str(error)[:500]
-
-    # Default values
-    department = "Pending AI Analysis"
-    priority = "Pending"
-    sentiment = "Pending"
-    summary = ""
-    reason = ""
-    recommended_action = ""
-    guest_response = ""
-
-    # AI results
-    if ai_result:
-
-        department = ai_result.get(
-            "department",
-            department
-        )
-
-        priority = ai_result.get(
-            "priority",
-            priority
-        )
-
-        sentiment = ai_result.get(
-            "sentiment",
-            sentiment
-        )
-
-        summary = ai_result.get(
-            "summary",
-            ""
-        )
-
-        reason = ai_result.get(
-            "reason",
-            ""
-        )
-
-        recommended_action = ai_result.get(
-            "recommended_action",
-            ""
-        )
-
-        guest_response = ai_result.get(
-            "guest_response",
-            ""
-        )
-
     complaint_date = datetime.now(
         timezone.utc
     ).isoformat()
 
-    record = {
-        "complaint_ref": complaint_id,
-        "guest_name": guest.get("name", ""),
-        "mobile": guest.get("phone", ""),
-        "room": guest.get("room", ""),
-        "room_number": guest.get("room", ""),
-        "language": language,
-        "complaint": complaint_text,
-        "department": department,
-        "priority": priority,
-        "sentiment": sentiment,
-        "summary": summary,
-        "reason": reason,
-        "recommended_action": recommended_action,
-        "guest_response": guest_response,
-        "status": "New",
-        "assigned_to": None,
-        "manager_notes": None,
-        "created_at": complaint_date,
-        "updated_at": complaint_date,
-        "image_path": image_path,
-        "ai_status": ai_status,
-        "analysis_error": analysis_error,
-        "responsible_person": responsible_person
-    }
-
     try:
 
-        supabase.table(
+        # Upload image if provided
+        if uploaded_file is not None:
+
+            image_path = upload_complaint_image(
+                uploaded_file,
+                complaint_id
+            )
+
+        # Save complaint immediately.
+        # AI classification will happen later
+        # from the manager dashboard.
+
+        record = {
+            "complaint_ref": complaint_id,
+            "guest_name": guest.get("name", ""),
+            "mobile": guest.get("phone", ""),
+            "room": guest.get("room", ""),
+            "room_number": guest.get("room", ""),
+            "language": language,
+            "complaint": complaint_text,
+
+            "department": "Pending AI Analysis",
+            "ai_status": "Pending",
+
+            "responsible_person": responsible_person,
+            "image_path": image_path,
+
+            "status": "New",
+            "assigned_to": None,
+            "manager_notes": None,
+
+            "created_at": complaint_date,
+            "updated_at": complaint_date
+        }
+
+        response = supabase.table(
             "complaints"
         ).insert(
             record
         ).execute()
 
+        if not response.data:
+            raise RuntimeError(
+                "The complaint was not saved."
+            )
+
+        return True
+
     except Exception:
 
-        # Delete uploaded image if database insert fails
+        # Remove uploaded image if database insert fails
         if image_path:
 
             try:
                 supabase.storage.from_(
-                    "complaint-images"
+                    BUCKET_NAME
                 ).remove([image_path])
 
             except Exception:
@@ -565,16 +423,9 @@ def save_complaint(
 
         raise
 
-    return {
-        "department": department,
-        "priority": priority,
-        "ai_status": ai_status,
-        "guest_response": guest_response
-    }
-
 
 # =====================================================
-# 10. WELCOME PAGE
+# 9. WELCOME PAGE
 # =====================================================
 
 if st.session_state.page == "welcome":
@@ -616,7 +467,7 @@ if st.session_state.page == "welcome":
 
 
 # =====================================================
-# 11. LANGUAGE PAGE
+# 10. LANGUAGE PAGE
 # =====================================================
 
 elif st.session_state.page == "language":
@@ -714,7 +565,7 @@ elif st.session_state.page == "language":
 
 
 # =====================================================
-# 12. GUEST INFORMATION PAGE
+# 11. GUEST INFORMATION PAGE
 # =====================================================
 
 elif st.session_state.page == "guest":
@@ -863,7 +714,7 @@ elif st.session_state.page == "guest":
 
 
 # =====================================================
-# 13. COMPLAINT PAGE
+# 12. COMPLAINT PAGE
 # =====================================================
 
 elif st.session_state.page == "complaint":
@@ -891,6 +742,7 @@ elif st.session_state.page == "complaint":
     )
 
     # Guest information
+
     with st.container(border=True):
 
         st.markdown(
@@ -913,6 +765,7 @@ elif st.session_state.page == "complaint":
         )
 
     # Complaint form
+
     with st.container(border=True):
 
         description = st.text_area(
@@ -961,11 +814,13 @@ elif st.session_state.page == "complaint":
                 "Maximum image size is 5 MB."
             )
 
-    # Submit button
+    # Submit complaint
+
     if st.button(
         "إرسال الشكوى" if ar else "Submit Complaint",
         use_container_width=True,
-        key="submit_complaint"
+        key="submit_complaint",
+        disabled=st.session_state.submission_in_progress
     ):
 
         if not description.strip():
@@ -978,9 +833,7 @@ elif st.session_state.page == "complaint":
 
         else:
 
-            complaint_id = (
-                str(uuid.uuid4())[:8].upper()
-            )
+            complaint_id = str(uuid.uuid4())[:8].upper()
 
             full_complaint = description.strip()
 
@@ -988,19 +841,19 @@ elif st.session_state.page == "complaint":
                 responsible_person.strip()
             )
 
-            language = (
-                "Arabic" if ar else "English"
-            )
+            language = "Arabic" if ar else "English"
+
+            st.session_state.submission_in_progress = True
 
             try:
 
                 with st.spinner(
-                    "جارٍ إرسال الشكوى وتحليلها..."
+                    "جارٍ إرسال الشكوى..."
                     if ar else
-                    "Submitting and analyzing your complaint..."
+                    "Submitting your complaint..."
                 ):
 
-                    result = save_complaint(
+                    save_complaint(
                         guest=guest,
                         complaint_text=full_complaint,
                         language=language,
@@ -1009,38 +862,15 @@ elif st.session_state.page == "complaint":
                         complaint_id=complaint_id
                     )
 
-                # Optional email notification
-                send_manager_email(
-                    guest_name=guest.get("name", ""),
-                    room=guest.get("room", ""),
-                    department=result["department"],
-                    complaint=full_complaint,
-
-                    complaint_date=datetime.now().strftime(
-                        "%Y-%m-%d %H:%M:%S"
-                    ),
-
-                    complaint_id=complaint_id,
-                    responsible_person=responsible_person,
-                    priority=result["priority"]
-                )
-
-                # Save success information
                 st.session_state.last_complaint_id = complaint_id
-
-                st.session_state.last_ai_response = (
-                    result["guest_response"]
-                )
-
-                st.session_state.last_ai_status = (
-                    result["ai_status"]
-                )
-
                 st.session_state.page = "success"
+                st.session_state.submission_in_progress = False
 
                 st.rerun()
 
             except Exception as error:
+
+                st.session_state.submission_in_progress = False
 
                 st.error(
                     "تعذر إرسال الشكوى."
@@ -1059,7 +889,7 @@ elif st.session_state.page == "complaint":
 
 
 # =====================================================
-# 14. SUCCESS PAGE
+# 13. SUCCESS PAGE
 # =====================================================
 
 elif st.session_state.page == "success":
@@ -1102,28 +932,6 @@ elif st.session_state.page == "success":
         "Your complaint has been submitted successfully. Our hotel team will review it."
     )
 
-    if st.session_state.last_ai_status == "Completed":
-
-        response = st.session_state.last_ai_response
-
-        if response:
-
-            st.markdown(
-                "### ردنا عليك"
-                if ar else
-                "### Our Response to You"
-            )
-
-            st.info(response)
-
-    else:
-
-        st.info(
-            "تم استلام شكواك، وسيقوم فريق الفندق بمراجعتها."
-            if ar else
-            "Your complaint has been received. Our hotel team will review it."
-        )
-
     if st.button(
         "العودة للرئيسية" if ar else "Back to Home",
         use_container_width=True
@@ -1133,10 +941,9 @@ elif st.session_state.page == "success":
         st.session_state.guest = {}
         st.session_state.guest_form_submitted = False
         st.session_state.last_complaint_id = ""
-        st.session_state.last_ai_response = ""
-        st.session_state.last_ai_status = ""
         st.session_state.language_choice = "English"
         st.session_state.language = "English"
+        st.session_state.submission_in_progress = False
 
         for key in [
             "guest_name",
