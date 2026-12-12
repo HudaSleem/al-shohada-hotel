@@ -274,7 +274,7 @@ def save_complaint_status(client, complaint_id, selected_arabic_status):
         .execute()
     )
     if not response.data:
-        raise RuntimeError("لم يتم تأكيد حفظ الحالة. يرجى التحقق من صلاحيات المدير على جدول الشكاوى.")
+        raise RuntimeError("لم يتم تأكيد حفظ الحالة. يرجى التحقق من صلاحيات المدير على جدول الشكاوي.")
     return True
 
 
@@ -379,11 +379,11 @@ def create_excel_report(complaints):
     df = pd.DataFrame(export_rows)
     buffer = BytesIO()
     with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
-        df.to_excel(writer, index=False, sheet_name="الشكاوى")
-        ws = writer.sheets["الشكاوى"]
+        df.to_excel(writer, index=False, sheet_name="الشكاوي")
+        ws = writer.sheets["الشكاوي"]
         white, navy, gold, blue = "FFFFFF", "18324B", "C5A46D", "DCEFFC"
         if ws.max_row >= 2:
-            table = Table(displayName="جدول_الشكاوى", ref=ws.dimensions)
+            table = Table(displayName="جدول_الشكاوي", ref=ws.dimensions)
             table.tableStyleInfo = TableStyleInfo(name="TableStyleMedium2", showFirstColumn=False, showLastColumn=False, showRowStripes=True, showColumnStripes=False)
             ws.add_table(table)
         for cell in ws[1]:
@@ -432,11 +432,11 @@ def dashboard(client):
     try:
         complaints = assign_display_numbers(load_complaints(client))
     except Exception as error:
-        st.error("تعذر تحميل الشكاوى من Supabase.")
+        st.error("تعذر تحميل الشكاوي من Supabase.")
         st.caption(str(error))
         st.stop()
 
-    st.markdown('<div class="section-heading">نظرة عامة على الشكاوى</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-heading">نظرة عامة على الشكاوي</div>', unsafe_allow_html=True)
     total = len(complaints)
     department_counts = {department: 0 for department in DEPARTMENTS}
     for complaint in complaints:
@@ -454,7 +454,7 @@ def dashboard(client):
         top_name, top_percentage = "لا توجد بيانات", 0
 
     metric1, metric2, metric3 = st.columns(3)
-    metric1.metric("إجمالي الشكاوى", total)
+    metric1.metric("إجمالي الشكاوي", total)
     metric2.metric("القسم الأكثر استقبالاً", top_name)
     metric3.metric("نسبة القسم الأعلى", f"{top_percentage:.1f}%")
 
@@ -464,13 +464,13 @@ def dashboard(client):
         stats_data = []
         for department, count in sorted(classified_counts.items(), key=lambda item: item[1], reverse=True):
             percentage = count / classified_total * 100 if classified_total else 0
-            stats_data.append({"القسم": department_bilingual(department), "عدد الشكاوى": count, "النسبة": f"{percentage:.1f}%"})
+            stats_data.append({"القسم": department_bilingual(department), "عدد الشكاوي": count, "النسبة": f"{percentage:.1f}%"})
         st.dataframe(pd.DataFrame(stats_data), use_container_width=True, hide_index=True)
     else:
-        st.info("لا توجد شكاوى مصنفة حتى الآن.")
+        st.info("لا توجد شكاوي مصنفة حتى الآن.")
 
     st.divider()
-    st.markdown('<div class="section-heading">سجل الشكاوى</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-heading">سجل الشكاوي</div>', unsafe_allow_html=True)
     search = st.text_input("البحث", placeholder="البحث بالاسم أو رقم الغرفة أو رقم الجوال أو نص الشكوى...")
     available_departments = sorted({normalize_department(c.get("department")) for c in complaints if normalize_department(c.get("department")) != "Needs Review"})
     selected_department = st.selectbox(
@@ -532,7 +532,7 @@ def dashboard(client):
                 "معرّف الشكوى": None,
                 "حالة الشكوى": st.column_config.SelectboxColumn(
                     "حالة الشكوى",
-                   
+                    help="يمكن تحديد الحالة المناسبة لكل شكوى.",
                     options=STATUS_VALUES,
                     required=True
                 ),
@@ -601,7 +601,7 @@ def dashboard(client):
                     st.error("تعذر حفظ بعض التعديلات. يرجى التحقق من الاتصال وصلاحيات المدير.")
                     st.caption(str(error))
 
-       
+        st.caption("يمكن تعديل حالة الشكوى وكتابة ملاحظات المدير مباشرة في الجدول، ثم الضغط على «حفظ التعديلات».")
 
 
 
@@ -672,7 +672,7 @@ def dashboard(client):
         else:
             st.info("لا توجد صورة مرفقة لهذه الشكوى.")
     else:
-        st.info("لا توجد شكاوى.")
+        st.info("لا توجد شكاوي.")
 
     st.divider()
     st.markdown('<div class="section-heading">تصدير التقارير</div>', unsafe_allow_html=True)
