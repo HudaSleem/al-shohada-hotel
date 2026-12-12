@@ -423,7 +423,7 @@ def dashboard(client):
     st.markdown('<div class="hotel-subtitle">BY PALM RICH | MAKKAH</div>', unsafe_allow_html=True)
     st.markdown('<div class="page-title">لوحة تحكم المدير</div><div class="page-title-line"></div>', unsafe_allow_html=True)
 
-    st.sidebar.title("فندق الشهداء")
+    st.sidebar.title("AL SHOHADA HOTEL")
     st.sidebar.subheader("لوحة المدير")
     st.sidebar.divider()
     if st.sidebar.button("تحديث البيانات", use_container_width=True):
