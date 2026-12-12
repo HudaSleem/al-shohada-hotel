@@ -334,7 +334,7 @@ def login_page():
 
     with center:
 
-        st.markdown("### تسجيل دخول المدير")
+        #st.markdown("### تسجيل دخول المدير")
 
         email = st.text_input(
             "Email | البريد الإلكتروني",
