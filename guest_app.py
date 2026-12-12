@@ -25,7 +25,6 @@ BUCKET_NAME = "complaint-images"
 
 @st.cache_resource
 def get_supabase():
-
     try:
         url = st.secrets.get("SUPABASE_URL", "")
         key = st.secrets.get("SUPABASE_KEY", "")
@@ -35,7 +34,7 @@ def get_supabase():
 
         return create_client(url, key)
 
-    except Exception as error:
+    except Exception:
         st.error(
             "تعذر الاتصال بقاعدة البيانات. "
             "يرجى مراجعة إعدادات Secrets."
@@ -101,7 +100,6 @@ st.markdown(
 logo_path = BASE_DIR / "logo.png"
 
 if logo_path.exists():
-
     encoded_logo = base64.b64encode(
         logo_path.read_bytes()
     ).decode("utf-8")
@@ -110,7 +108,6 @@ if logo_path.exists():
         f'<img class="logo" '
         f'src="data:image/png;base64,{encoded_logo}">'
     )
-
 else:
     logo = '<div class="logo-placeholder">SH</div>'
 
@@ -306,9 +303,7 @@ def upload_complaint_image(uploaded_file, complaint_id):
     content_type = uploaded_file.type
 
     if content_type not in allowed_types:
-        raise ValueError(
-            "Unsupported image format."
-        )
+        raise ValueError("Unsupported image format.")
 
     file_bytes = uploaded_file.getvalue()
 
@@ -318,7 +313,6 @@ def upload_complaint_image(uploaded_file, complaint_id):
         )
 
     extension = allowed_types[content_type]
-
     image_name = f"{uuid.uuid4().hex}{extension}"
 
     image_path = (
@@ -362,14 +356,13 @@ def save_complaint(
 
         # Upload image if provided
         if uploaded_file is not None:
-
             image_path = upload_complaint_image(
                 uploaded_file,
                 complaint_id
             )
 
         # Save complaint immediately.
-        # AI classification will happen later
+        # AI department classification happens later
         # from the manager dashboard.
 
         record = {
@@ -395,7 +388,7 @@ def save_complaint(
             "updated_at": complaint_date
         }
 
-supabase.table(
+        response = supabase.table(
             "complaints"
         ).insert(
             record,
@@ -408,7 +401,6 @@ supabase.table(
 
         # Remove uploaded image if database insert fails
         if image_path:
-
             try:
                 supabase.storage.from_(
                     BUCKET_NAME
@@ -452,12 +444,10 @@ if st.session_state.page == "welcome":
     _, center, _ = st.columns([1, 2, 1])
 
     with center:
-
         if st.button(
             "Share Your Feedback | شاركونا ملاحظاتكم",
             use_container_width=True
         ):
-
             st.session_state.page = "language"
             st.rerun()
 
@@ -494,31 +484,19 @@ elif st.session_state.page == "language":
     col1, col2 = st.columns(2)
 
     with col1:
-
-        if st.button(
-            "English",
-            use_container_width=True
-        ):
-
+        if st.button("English", use_container_width=True):
             st.session_state.language_choice = "English"
             st.rerun()
 
     with col2:
-
-        if st.button(
-            "العربية",
-            use_container_width=True
-        ):
-
+        if st.button("العربية", use_container_width=True):
             st.session_state.language_choice = "Arabic"
             st.rerun()
 
     language = st.session_state.language_choice
     ar = language == "Arabic"
 
-    selected_language = (
-        "العربية" if ar else "English"
-    )
+    selected_language = "العربية" if ar else "English"
 
     st.markdown(
         f"""
@@ -537,25 +515,21 @@ elif st.session_state.page == "language":
     col_continue, col_back = st.columns(2)
 
     with col_continue:
-
         if st.button(
             "متابعة" if ar else "Continue",
             use_container_width=True,
             key="continue_language"
         ):
-
             st.session_state.language = language
             st.session_state.page = "guest"
             st.rerun()
 
     with col_back:
-
         if st.button(
             "رجوع" if ar else "Back",
             use_container_width=True,
             key="back_language"
         ):
-
             st.session_state.page = "welcome"
             st.rerun()
 
@@ -620,7 +594,6 @@ elif st.session_state.page == "guest":
         if st.session_state.guest_form_submitted:
 
             if not name.strip():
-
                 st.error(
                     "يرجى استكمال هذا الحقل للمتابعة."
                     if ar else
@@ -628,7 +601,6 @@ elif st.session_state.page == "guest":
                 )
 
             if not clean_phone:
-
                 st.error(
                     "يرجى استكمال رقم الجوال."
                     if ar else
@@ -639,7 +611,6 @@ elif st.session_state.page == "guest":
                 not clean_phone.isdigit()
                 or len(clean_phone) != 10
             ):
-
                 st.error(
                     "يرجى التأكد من إدخال رقم جوال صحيح."
                     if ar else
@@ -647,7 +618,6 @@ elif st.session_state.page == "guest":
                 )
 
             if not clean_room:
-
                 st.error(
                     "يرجى استكمال رقم الغرفة."
                     if ar else
@@ -658,7 +628,6 @@ elif st.session_state.page == "guest":
                 not clean_room.isdigit()
                 or len(clean_room) not in (3, 4)
             ):
-
                 st.error(
                     "يرجى إدخال رقم غرفة صحيح."
                     if ar else
@@ -703,7 +672,6 @@ elif st.session_state.page == "guest":
         use_container_width=True,
         key="back_guest"
     ):
-
         st.session_state.guest_form_submitted = False
         st.session_state.page = "language"
         st.rerun()
@@ -738,7 +706,6 @@ elif st.session_state.page == "complaint":
     )
 
     # Guest information
-
     with st.container(border=True):
 
         st.markdown(
@@ -761,7 +728,6 @@ elif st.session_state.page == "complaint":
         )
 
     # Complaint form
-
     with st.container(border=True):
 
         description = st.text_area(
@@ -803,7 +769,6 @@ elif st.session_state.page == "complaint":
         )
 
         if uploaded_file is not None:
-
             st.caption(
                 "الحد الأقصى لحجم الصورة 5 ميجابايت."
                 if ar else
@@ -811,7 +776,6 @@ elif st.session_state.page == "complaint":
             )
 
     # Submit complaint
-
     if st.button(
         "إرسال الشكوى" if ar else "Submit Complaint",
         use_container_width=True,
@@ -830,13 +794,8 @@ elif st.session_state.page == "complaint":
         else:
 
             complaint_id = str(uuid.uuid4())[:8].upper()
-
             full_complaint = description.strip()
-
-            responsible_person = (
-                responsible_person.strip()
-            )
-
+            responsible_person = responsible_person.strip()
             language = "Arabic" if ar else "English"
 
             st.session_state.submission_in_progress = True
@@ -949,7 +908,6 @@ elif st.session_state.page == "success":
             "responsible_person",
             "complaint_image"
         ]:
-
             st.session_state.pop(key, None)
 
         st.rerun()
