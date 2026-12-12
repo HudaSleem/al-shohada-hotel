@@ -161,15 +161,127 @@ def _contains(text, phrase):
     return p in text
 
 
+# Weighted indicators: highly distinctive terms carry more weight than generic words.
+# A phrase can match as a complete word sequence; longer phrases are not
+# automatically stronger just because they contain more words.
+HIGH_WEIGHT = {
+    "Food and Beverage": [
+        "المطعم", "البوفيه", "الفطور", "الغداء", "العشاء", "الاكل بارد", "الطعام بارد",
+        "الاكل فاسد", "تسمم غذائي", "حساسية الطعام", "food poisoning", "food allergy",
+        "restaurant", "buffet", "waiter", "food is cold", "food is undercooked"
+    ],
+    "Housekeeping": [
+        "احتاج احد يجي ينظف الحمام", "احتاج احد ينظف الحمام", "ابغى احد ينظف الحمام", "تنظيف الحمامات", "الحمام يحتاج تنظيف", "احتاج تنظيف الحمام", "تغيير الشراشف", "احتاج تغيير الشراشف", "التدبير المنزلي", "تنظيف الغرفة", "تنظيف الحمام", "الحمام وسخ", "الحمام مو نظيف",
+        "المناشف", "مناشف", "الشراشف", "الملايات", "المناديل", "ورق الحمام", "الصابون",
+        "الشامبو", "مستلزمات الحمام", "الغرفة ما تنظفت", "no towels", "no tissues",
+        "housekeeping", "room cleaning", "bathroom cleaning", "bedsheets", "toilet paper"
+    ],
+    "Maintenance": [
+        "المكيف", "التكييف", "الكهرباء", "تسريب ماء", "تسريب موية", "السيفون", "الحنفية",
+        "البلاعة", "السخان", "قفل الباب", "التلفزيون خربان", "air conditioner", "aircon",
+        "plumbing", "water leak", "power outage", "electrical", "broken door", "heater"
+    ],
+    "Reception": [
+        "الاستقبال", "موظف الاستقبال", "كاونتر الاستقبال", "تسجيل الدخول", "تسجيل الخروج",
+        "بطاقة الغرفة", "مفتاح الغرفة", "الفاتورة", "الكاشير", "front desk", "receptionist",
+        "check in", "check out", "key card", "invoice", "cashier"
+    ],
+    "Room Service": [
+        "خدمة الغرف", "طلب للغرفة", "توصيل الطلب للغرفة", "طلبات الغرفة", "طلبت اكل للغرفة",
+        "طلبت طعام للغرفة", "in room dining", "room service", "deliver to my room",
+        "food to my room", "room order"
+    ],
+    "Telephone and Central": [
+        "السنترال", "الاوبريتر", "الأوبريتر", "تلفون الغرفة", "هاتف الغرفة", "تحويلة",
+        "مكالمة ايقاظ", "telephone operator", "switchboard", "room telephone", "extension"
+    ],
+    "Bell Desk": [
+        "حمل الحقائب", "عامل الشنط", "عربة الشنط", "توصيل الشنط", "تخزين الشنط",
+        "شنطي ما وصلت", "ما وصلت شنطي", "luggage", "baggage", "bell desk", "porter"
+    ],
+    "Security": [
+        "سرقة", "انسرقت", "انسرق", "تحرش", "تهديد", "اعتداء", "مضاربة", "شخص مشبوه",
+        "دخول بدون اذن", "حارس الأمن", "security guard", "stolen", "theft", "harassment",
+        "threatened", "assault", "unauthorized entry", "fire alarm"
+    ],
+    "Laundry": [
+        "المغسلة", "غسيل الملابس", "غسيل الثياب", "كوي الملابس", "التنظيف الجاف",
+        "ملابسي ضاعت", "ملابسي ما رجعت", "laundry", "dry cleaning", "ironing", "clothes washing"
+    ],
+    "Information Technology": [
+        "الواي فاي", "واي فاي", "الوايفاي", "الانترنت", "الإنترنت", "النت", "الشبكة",
+        "الطابعة", "الدعم الفني", "النظام معلق", "wifi", "wi fi", "internet", "network",
+        "printer", "technical support", "software", "server"
+    ],
+    "Parking": [
+        "ما لقيت موقف", "ما حصلت موقف", "مافي مواقف", "المواقف فل", "وين اوقف سيارتي", "المواقف", "مواقف السيارات", "موقف السيارة", "الفاليه", "صف السيارات", "استلام السيارة",
+        "valet", "parking", "car park", "parking space"
+    ],
+    "Guest Relations": [
+        "علاقات النزلاء", "الخدمة سيئة", "سوء التعامل", "تعامل الموظف", "ابغى اكلم المدير",
+        "ابي اكلم المدير", "تعويض", "اعتذار", "تجربة سيئة", "customer service", "speak to the manager",
+        "compensation", "poor service", "rude staff", "guest relations"
+    ],
+    "Reservations": [
+        "الحجز", "حجزي", "تعديل الحجز", "تغيير الحجز", "الغاء الحجز", "تأكيد الحجز",
+        "رقم الحجز", "reservation", "booking", "modify booking", "cancel booking", "booking confirmation"
+    ],
+    "Public Areas": [
+        "اللوبي", "البهو", "الممرات", "الممر", "المصعد", "الاسانسير", "الحمام العام",
+        "دورات المياه العامة", "مدخل الفندق", "مصلى الفندق", "public restroom", "hotel lobby",
+        "hallway", "elevator", "public areas"
+    ],
+    "Other Services": [
+        "خدمة غير موجودة بالقائمة", "خدمة غير محددة", "استفسار عام", "طلب عام",
+        "service not listed", "general inquiry"
+    ],
+}
+
+# Medium indicators help when the complaint contains context but no unique anchor.
+MEDIUM_WEIGHT = {
+    "Food and Beverage": ["وجبة", "مشروب", "قهوة", "عصير", "صحن", "كوب", "طعام", "food", "meal", "drink"],
+    "Housekeeping": ["نظافة", "تنظيف", "وسخ", "متسخ", "مناشف", "فوط", "مناديل", "مخدة", "بطانية", "towel", "tissue", "cleaning"],
+    "Maintenance": ["خربان", "عطلان", "ما يشتغل", "ما يبرد", "يقطر", "مكسور", "broken", "not working", "repair", "leaking"],
+    "Reception": ["موظف", "انتظار", "فاتورة", "دفع", "مبلغ", "مفتاح", "payment", "bill", "waiting"],
+    "Room Service": ["توصيل", "طلب الغرفة", "صينية", "ملاعق للغرفة", "delivery", "tray"],
+    "Telephone and Central": ["هاتف", "تلفون", "اتصال", "مكالمة", "يرد", "phone", "call", "dial"],
+    "Bell Desk": ["شنطة", "شنط", "حقائب", "عفش", "أمتعة", "bags", "suitcase", "luggage"],
+    "Security": ["خطر", "أمان", "مفقود", "مضايقة", "دخان", "unsafe", "missing", "safety"],
+    "Laundry": ["ملابس", "ثوب", "غسيل", "كوي", "clothes", "washing", "pressing"],
+    "Information Technology": ["شبكة", "انترنت", "نت", "كمبيوتر", "لابتوب", "تطبيق", "wifi", "internet", "computer", "app"],
+    "Parking": ["سيارة", "موقف", "مواقف", "مفتاح السيارة", "car", "vehicle", "parking"],
+    "Guest Relations": ["شكوى", "تعامل", "مو راضي", "غير راضي", "تجربة", "complaint", "experience", "satisfied"],
+    "Reservations": ["حجز", "غرفة للحجز", "موعد", "تاريخ", "booking", "reservation", "date"],
+    "Public Areas": ["لوبي", "ممر", "مصعد", "مدخل", "حمام عام", "lobby", "corridor", "elevator"],
+    "Other Services": ["مساعدة", "استفسار", "خدمة", "help", "inquiry", "service"],
+}
+
+
+def _phrase_in_text(text, phrase):
+    phrase = normalize_text(phrase)
+    if not phrase:
+        return False
+    # Word-boundary matching avoids accidental matches inside unrelated words.
+    return re.search(r"(?<!\w)" + re.escape(phrase) + r"(?!\w)", text) is not None
+
+
 def get_department_scores(complaint):
     text = normalize_text(clean_complaint(complaint))
     scores = {department: 0 for department in DEPARTMENTS}
     if not text:
         return scores
-    for department, phrases in RULES.items():
-        for phrase in phrases:
-            if _contains(text, phrase):
-                scores[department] += max(2, len(normalize_text(phrase).split()))
+
+    for department in DEPARTMENTS:
+        for phrase in HIGH_WEIGHT.get(department, []):
+            if _phrase_in_text(text, phrase):
+                scores[department] += 10
+        for phrase in MEDIUM_WEIGHT.get(department, []):
+            if _phrase_in_text(text, phrase):
+                scores[department] += 3
+        # Existing RULES remain as low-weight supporting evidence.
+        for phrase in RULES.get(department, []):
+            if _phrase_in_text(text, phrase):
+                scores[department] += 1
     return scores
 
 
@@ -178,25 +290,27 @@ def classify_department(complaint, language="Arabic"):
     if not text or text in {normalize_text(x) for x in VAGUE}:
         return NEEDS_REVIEW
 
-    # Resolve known cross-department cases before general matching.
-    if any(_contains(text, p) for p in ["انسرقت شنطتي", "شنطتي انسرقت", "سرقوا شنطتي", "my luggage was stolen"]):
+    # Explicit exceptions where the destination changes the responsible team.
+    if any(_phrase_in_text(text, p) for p in ["انسرقت شنطتي", "شنطتي انسرقت", "سرقوا شنطتي", "my luggage was stolen"]):
         return "Security"
-    if any(_contains(text, p) for p in ["ما وصلت شنطي", "ما وصلت الشنط", "شنطي ما وصلت", "شنطتي ما وصلت", "luggage delivery"]):
+    if any(_phrase_in_text(text, p) for p in ["ما وصلت شنطي", "ما وصلت الشنط", "شنطي ما وصلت", "شنطتي ما وصلت", "الشنط ما وصلت", "luggage delivery"]):
         return "Bell Desk"
-    if any(_contains(text, p) for p in ["طلب للغرفة", "خدمة الغرف", "طلبت اكل للغرفة", "room service", "in room dining"]):
+    if any(_phrase_in_text(text, p) for p in ["طلب للغرفة", "خدمة الغرف", "طلبت اكل للغرفة", "room service", "in room dining"]):
         return "Room Service"
-    if any(_contains(text, p) for p in ["اللوبي", "الممر", "المصعد", "الحمام العام", "public restroom", "hotel lobby"]):
-        if any(_contains(text, p) for p in ["وسخ", "مو نظيف", "غير نظيف", "dirty", "unclean", "نظاف"]):
+    if any(_phrase_in_text(text, p) for p in ["اللوبي", "الممر", "المصعد", "الحمام العام", "public restroom", "hotel lobby"]):
+        if any(_phrase_in_text(text, p) for p in ["وسخ", "مو نظيف", "غير نظيف", "dirty", "unclean", "نظاف"]):
             return "Public Areas"
 
     scores = get_department_scores(complaint)
     ranked = sorted(scores.items(), key=lambda item: item[1], reverse=True)
     best, best_score = ranked[0]
     second_score = ranked[1][1]
-    if best_score == 0:
+
+    # Require at least one strong indicator or multiple supporting indicators.
+    if best_score < 6:
         return NEEDS_REVIEW
-    # If multiple departments have equally strong evidence, ask the manager.
-    if second_score and best_score <= second_score:
+    # If the leading department is not clearly ahead, do not guess.
+    if second_score and best_score < second_score * 1.35:
         return NEEDS_REVIEW
     return best
 
