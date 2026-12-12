@@ -1,5 +1,6 @@
 import streamlit as st
 import pandas as pd
+from pathlib import Path
 from io import BytesIO
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -31,7 +32,6 @@ DEPARTMENT_NAMES = {
     "Reception": "الاستقبال",
     "Room Service": "الإشراف الداخلي",
     "Telephone and Central": "السنترال والاتصالات",
-    "Operator": "السنترال والاتصالات",
     "Bell Desk": "حمل الحقائب",
     "Security": "الأمن والسلامة",
     "Laundry": "المغسلة",
@@ -65,10 +65,11 @@ html, body, [class*="css"] {
         #EAE2D5 55%,
         #F5F0E7 100%
     );
-    
+}
+
 .block-container {
     max-width: 1500px;
-    padding-top: 3.5rem !important;
+    padding-top: 2rem !important;
     padding-bottom: 2rem;
 }
 
@@ -220,7 +221,6 @@ hr {
 # =====================================================
 
 def get_supabase():
-
     try:
         url = st.secrets["SUPABASE_URL"]
         key = st.secrets["SUPABASE_KEY"]
@@ -235,13 +235,13 @@ def get_supabase():
 
 def get_authenticated_client():
 
-    client = get_supabase()
-
     access_token = st.session_state.get("access_token")
     refresh_token = st.session_state.get("refresh_token")
 
     if not access_token or not refresh_token:
         return None
+
+    client = get_supabase()
 
     try:
         client.auth.set_session(
@@ -347,103 +347,78 @@ def get_value(record, *keys, default=""):
 
 
 # =====================================================
-# 5. COMPLAINT NUMBERING
+# 5. COMPLAINT DISPLAY NUMBERING
 # =====================================================
 
 def assign_display_numbers(complaints):
 
-    # ترتيب السجلات من الأقدم إلى الأحدث
+    # ترتيب الشكاوى حسب وقت إنشائها باستخدام id
     chronological = sorted(
         complaints,
         key=lambda item: int(item.get("id") or 0)
     )
 
-    # رقم عرض متسلسل، لا يغير id الأصلي في Supabase
+    # إنشاء رقم عرض يبدأ من 1
+    # لا يتم تعديل id الأصلي في قاعدة البيانات
     for number, complaint in enumerate(
         chronological,
         start=1
     ):
         complaint["_display_number"] = number
 
-    # عرض الأحدث أولاً في لوحة المدير
+    # عرض الأحدث أولاً
     chronological.reverse()
 
     return chronological
 
 
 # =====================================================
-# 6. LOGIN
+# 6. LOGIN PAGE
 # =====================================================
 
 def login_page():
 
-    from pathlib import Path
+    st.markdown(
+        '<div style="height:15px;"></div>',
+        unsafe_allow_html=True
+    )
 
-    import base64
-
+    # عرض اللوقو من ملف المشروع مباشرة
     logo_path = Path(__file__).resolve().parent / "logo.png"
 
-if logo_path.exists():
-    _, logo_col, _ = st.columns([1, 2, 1])
+    if logo_path.exists():
 
-    with logo_col:
-        st.image(
-            str(logo_path),
-            width=300
-        )
-else:
-    st.error("لم يتم العثور على ملف logo.png")
+        _, logo_col, _ = st.columns([1, 2, 1])
 
-            f"""
+        with logo_col:
+            st.image(
+                str(logo_path),
+                width=280
+            )
 
-            <div style="text-align:center; margin-bottom:15px;">
-
-                <img
-
-                    src="data:image/png;base64,{logo_base64}"
-
-                    style="width:300px; max-width:85%; height:auto; object-fit:contain;"
-
-                >
-
-            </div>
-
-            """,
-
-            unsafe_allow_html=True
-
+    else:
+        st.warning(
+            "لم يتم العثور على ملف logo.png داخل ملفات المشروع."
         )
 
     st.markdown(
-
         '<div class="hotel-title">AL SHOHADA HOTEL</div>',
-
         unsafe_allow_html=True
-
     )
 
     st.markdown(
-
         '<div class="hotel-subtitle">BY PALM RICH | MAKKAH</div>',
-
         unsafe_allow_html=True
-
     )
 
     st.markdown(
-
         '<div class="page-title">Manager Login | تسجيل دخول المدير</div>',
-
         unsafe_allow_html=True
-
     )
 
     st.markdown(
-
         '<div class="page-title-line"></div>',
-
         unsafe_allow_html=True
-
     )
 
     left, center, right = st.columns([1, 1.4, 1])
@@ -451,35 +426,25 @@ else:
     with center:
 
         email = st.text_input(
-
             "Email | البريد الإلكتروني",
-
             placeholder="Enter manager email"
-
         )
 
         password = st.text_input(
-
             "Password | كلمة المرور",
-
             type="password",
-
             placeholder="Enter password"
-
         )
 
         if st.button(
-
             "LOGIN | تسجيل الدخول",
-
             use_container_width=True
-
         ):
 
             if not email.strip() or not password:
-
-                st.warning("فضلاً أدخل البريد الإلكتروني وكلمة المرور.")
-
+                st.warning(
+                    "فضلاً أدخل البريد الإلكتروني وكلمة المرور."
+                )
                 return
 
             try:
@@ -487,36 +452,39 @@ else:
                 client = get_supabase()
 
                 response = client.auth.sign_in_with_password({
-
                     "email": email.strip(),
-
                     "password": password
-
                 })
 
                 session = response.session
 
                 if not session:
-
-                    st.error("تعذر إنشاء جلسة تسجيل الدخول.")
-
+                    st.error(
+                        "تعذر إنشاء جلسة تسجيل الدخول."
+                    )
                     return
 
-                st.session_state["access_token"] = session.access_token
+                st.session_state["access_token"] = (
+                    session.access_token
+                )
 
-                st.session_state["refresh_token"] = session.refresh_token
+                st.session_state["refresh_token"] = (
+                    session.refresh_token
+                )
 
-                st.success("تم تسجيل الدخول بنجاح.")
+                st.success(
+                    "تم تسجيل الدخول بنجاح."
+                )
 
                 st.rerun()
 
             except Exception:
-
                 st.error(
-
-                    "تعذر تسجيل الدخول. تأكد من البريد الإلكتروني وكلمة المرور."
-
+                    "تعذر تسجيل الدخول. "
+                    "تأكد من البريد الإلكتروني وكلمة المرور."
                 )
+
+
 # =====================================================
 # 7. LOAD COMPLAINTS
 # =====================================================
@@ -534,7 +502,7 @@ def load_complaints(client):
 
 
 # =====================================================
-# 8. AI CLASSIFICATION
+# 8. AI DEPARTMENT CLASSIFICATION
 # =====================================================
 
 def is_pending_ai(complaint):
@@ -583,7 +551,10 @@ def analyze_pending_complaints(client, complaints):
     for index, complaint in enumerate(pending):
 
         database_id = complaint.get("id")
-        display_number = complaint.get("_display_number", "?")
+        display_number = complaint.get(
+            "_display_number",
+            database_id
+        )
 
         complaint_text = complaint.get("complaint") or ""
         language = complaint.get("language") or "Arabic"
@@ -733,7 +704,6 @@ def create_excel_report(complaints):
 
     export_rows = []
 
-    # استخدام رقم العرض نفسه الموجود في لوحة المدير
     for complaint in complaints:
 
         department = complaint.get("department")
@@ -742,6 +712,7 @@ def create_excel_report(complaints):
             department_export = "بانتظار التحليل"
 
         else:
+
             normalized = normalize_department(
                 department
             )
@@ -1003,7 +974,6 @@ def dashboard(client):
 
         complaints = load_complaints(client)
 
-        # ترقيم الشكاوى من 1 حسب ترتيب إنشائها
         complaints = assign_display_numbers(
             complaints
         )
@@ -1443,10 +1413,9 @@ def dashboard(client):
 
         for complaint in filtered:
 
-            database_id = complaint.get("id")
             display_number = complaint.get(
                 "_display_number",
-                database_id
+                complaint.get("id")
             )
 
             guest_name = get_value(
