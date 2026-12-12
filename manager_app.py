@@ -736,7 +736,7 @@ def save_department_correction(client, complaint_id, selected_department):
         client.table("complaints")
         .update({
             "department": selected_department,
-            "ai_status": "Completed",
+            "ai_status": "Manual",
             "analysis_error": None
         })
         .eq("id", complaint_id)
