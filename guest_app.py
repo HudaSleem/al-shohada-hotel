@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import uuid
 import base64
 from supabase import create_client
+from ai_service import classify_department, NEEDS_REVIEW
 
 
 # =====================================================
@@ -14,24 +15,6 @@ st.set_page_config(
     page_title="Al Shohada Hotel",
     layout="wide"
 )
-st.markdown("""
-<style>
-/* Hide Streamlit toolbar and Fork button */
-[data-testid="stToolbar"] {
-    display: none !important;
-}
-
-/* Hide deploy button */
-.stDeployButton {
-    display: none !important;
-}
-
-/* Hide top decoration */
-[data-testid="stDecoration"] {
-    display: none !important;
-}
-</style>
-""", unsafe_allow_html=True)
 
 BASE_DIR = Path(__file__).resolve().parent
 BUCKET_NAME = "complaint-images"
@@ -421,9 +404,10 @@ def save_complaint(
                 complaint_id
             )
 
-        # Save complaint immediately.
-        # AI department classification happens later
-        # from the manager dashboard.
+        # Classify immediately when the guest submits the complaint.
+        # The manager can review and correct the suggested department later.
+        department = classify_department(complaint_text, language)
+        ai_status = "Completed" if department != NEEDS_REVIEW else "Needs Review"
 
         record = {
             "complaint_ref": complaint_id,
@@ -434,8 +418,8 @@ def save_complaint(
             "language": language,
             "complaint": complaint_text,
 
-            "department": "Pending AI Analysis",
-            "ai_status": "Pending",
+            "department": department,
+            "ai_status": ai_status,
 
             "responsible_person": responsible_person,
             "image_path": image_path,
