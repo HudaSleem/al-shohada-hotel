@@ -211,6 +211,29 @@ st.markdown(
         direction: rtl;
     }
 
+    /* Guest feedback hours */
+    .hours-description {
+        font-family: sans-serif;
+        font-size: 15px;
+        color: #9A8D79;
+        line-height: 1.9;
+        text-align: center;
+        margin-top: 18px;
+        direction: ltr;
+        max-width: 850px;
+    }
+
+    .hours-arabic {
+        font-family: sans-serif;
+        font-size: 15px;
+        color: #9A8D79;
+        line-height: 1.9;
+        text-align: center;
+        margin-top: 5px;
+        direction: rtl;
+        max-width: 850px;
+    }
+
     .stButton {
         display: flex;
         justify-content: center;
@@ -277,6 +300,25 @@ st.markdown(
         to {
             opacity: 1;
             transform: translateY(0);
+        }
+    }
+
+    @media (max-width: 768px) {
+        .logo {
+            width: 300px;
+            height: 230px;
+        }
+
+        .english-title,
+        .arabic-title {
+            font-size: 30px !important;
+        }
+
+        .hours-description,
+        .hours-arabic {
+            font-size: 14px;
+            padding-left: 12px;
+            padding-right: 12px;
         }
     }
 
@@ -388,7 +430,7 @@ def save_complaint(
             "updated_at": complaint_date
         }
 
-        response = supabase.table(
+        supabase.table(
             "complaints"
         ).insert(
             record,
@@ -435,6 +477,14 @@ if st.session_state.page == "welcome":
             </div>
             <div class="arabic-description">
                 نسعد بملاحظاتكم، ونسعى دائمًا لتقديم الأفضل لكم.
+            </div>
+            <div class="hours-description">
+                We are pleased to receive your suggestions and complaints,
+                if any, daily from 8:00 AM to 8:00 PM.
+            </div>
+            <div class="hours-arabic">
+                يسعدنا استقبال مقترحاتكم وشكاويكم، إن وُجدت،
+                يوميًا من الساعة 8:00 صباحًا حتى 8:00 مساءً.
             </div>
         </div>
         """,
@@ -837,7 +887,7 @@ elif st.session_state.page == "complaint":
                 st.code(str(error))
 
                 st.caption(
-                    "أرسلي صورة رسالة الخطأ للمساعدة في حل المشكلة."
+                    "أرسل صورة رسالة الخطأ للمساعدة في حل المشكلة."
                     if ar else
                     "Please share a screenshot of the error."
                 )
