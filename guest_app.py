@@ -14,6 +14,24 @@ st.set_page_config(
     page_title="Al Shohada Hotel",
     layout="wide"
 )
+st.markdown("""
+<style>
+/* Hide Streamlit toolbar and Fork button */
+[data-testid="stToolbar"] {
+    display: none !important;
+}
+
+/* Hide deploy button */
+.stDeployButton {
+    display: none !important;
+}
+
+/* Hide top decoration */
+[data-testid="stDecoration"] {
+    display: none !important;
+}
+</style>
+""", unsafe_allow_html=True)
 
 BASE_DIR = Path(__file__).resolve().parent
 BUCKET_NAME = "complaint-images"
