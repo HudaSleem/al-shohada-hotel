@@ -383,15 +383,16 @@ def login_page():
 
     logo_path = Path(__file__).resolve().parent / "logo.png"
 
-    if logo_path.exists():
+if logo_path.exists():
+    _, logo_col, _ = st.columns([1, 2, 1])
 
-        logo_base64 = base64.b64encode(
-
-            logo_path.read_bytes()
-
-        ).decode("utf-8")
-
-        st.markdown(
+    with logo_col:
+        st.image(
+            str(logo_path),
+            width=300
+        )
+else:
+    st.error("لم يتم العثور على ملف logo.png")
 
             f"""
 
