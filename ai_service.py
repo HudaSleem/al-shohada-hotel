@@ -1,12 +1,14 @@
 import os
 import re
 import json
+import time
 import streamlit as st
+
 from google import genai
 
 
 # =====================================================
-# 1. SETTINGS
+# SETTINGS
 # =====================================================
 
 MODEL_NAME = "gemini-3.8-flash"
@@ -31,17 +33,15 @@ DEPARTMENTS = [
 
 
 # =====================================================
-# 2. API KEY
+# API KEY
 # =====================================================
 
 def get_api_key():
 
     try:
         key = st.secrets.get("GEMINI_API_KEY", "")
-
         if key:
             return str(key).strip()
-
     except Exception:
         pass
 
@@ -49,7 +49,7 @@ def get_api_key():
 
 
 # =====================================================
-# 3. PRIVACY FILTER
+# PRIVACY FILTER
 # =====================================================
 
 def clean_complaint(text):
@@ -82,7 +82,7 @@ def clean_complaint(text):
 
 
 # =====================================================
-# 4. DEPARTMENT CLASSIFICATION ONLY
+# DEPARTMENT CLASSIFICATION
 # =====================================================
 
 def classify_department(complaint, language="Arabic"):
@@ -185,34 +185,74 @@ Complaint:
 {safe_complaint}
 """
 
-    response = client.models.generate_content(
-        model=MODEL_NAME,
-        contents=prompt,
-        config={
-            "response_mime_type": "application/json",
-            "response_schema": schema,
-            "temperature": 0.1,
-            "max_output_tokens": 100
-        }
+    last_error = None
+
+    # 4 محاولات إجمالاً عند الأخطاء المؤقتة
+    for attempt in range(4):
+
+        try:
+
+            response = client.models.generate_content(
+                model=MODEL_NAME,
+                contents=prompt,
+                config={
+                    "response_mime_type": "application/json",
+                    "response_schema": schema,
+                    "temperature": 0.1,
+                    "max_output_tokens": 100
+                }
+            )
+
+            if not response.text:
+                raise ValueError(
+                    "Gemini returned an empty response."
+                )
+
+            result = json.loads(response.text)
+
+            department = result.get("department")
+
+            if department not in DEPARTMENTS:
+                raise ValueError(
+                    "Invalid department returned by AI."
+                )
+
+            return department
+
+        except Exception as error:
+
+            last_error = error
+            error_text = str(error).lower()
+
+            temporary_error = any(
+                marker in error_text
+                for marker in (
+                    "503",
+                    "unavailable",
+                    "high demand",
+                    "429",
+                    "resource_exhausted",
+                    "500",
+                    "502",
+                    "504",
+                    "timeout"
+                )
+            )
+
+            if not temporary_error:
+                raise
+
+            if attempt < 3:
+                wait_seconds = 2 ** (attempt + 1)
+                time.sleep(wait_seconds)
+
+    raise RuntimeError(
+        f"Gemini failed after 4 attempts: {last_error}"
     )
-
-    if not response.text:
-        raise ValueError("Gemini returned an empty response.")
-
-    result = json.loads(response.text)
-
-    department = result.get("department")
-
-    if department not in DEPARTMENTS:
-        raise ValueError(
-            "Invalid department returned by AI."
-        )
-
-    return department
 
 
 # =====================================================
-# 5. OLD FUNCTION COMPATIBILITY
+# COMPATIBILITY
 # =====================================================
 
 def analyze_complaint(complaint, language="Arabic"):
@@ -226,10 +266,6 @@ def analyze_complaint(complaint, language="Arabic"):
         "department": department
     }
 
-
-# =====================================================
-# 6. WORKER COMPATIBILITY
-# =====================================================
 
 def start_worker(db_path=None):
     return None
