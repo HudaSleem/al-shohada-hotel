@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 from supabase import create_client
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.worksheet.table import Table, TableStyleInfo
+from openpyxl.drawing.image import Image as XLImage
 
 from ai_service import classify_department
 
@@ -916,7 +917,7 @@ def get_complaint_image_for_table(client, image_path):
 # 14. EXCEL EXPORT
 # =====================================================
 
-def create_excel_report(complaints):
+def create_excel_report(complaints, client):
     export_rows = []
 
     for complaint in complaints:
@@ -924,7 +925,6 @@ def create_excel_report(complaints):
             complaint.get("department"),
             complaint.get("language")
         )
-
         export_rows.append({
             "رقم الشكوى / Complaint ID": complaint.get("_display_number"),
             "اسم النزيل / Guest Name": get_value(complaint, "guest_name"),
@@ -934,7 +934,7 @@ def create_excel_report(complaints):
             "الشكوى / Complaint": get_value(complaint, "complaint"),
             "القسم / Department": department_export,
             "الموظف المذكور / Reported Employee": get_value(complaint, "responsible_person"),
-            "المرفق / Attachment": "نعم" if complaint.get("image_path") else "لا"
+            "الصورة / Image": "الصورة مرفقة" if complaint.get("image_path") else "لا توجد صورة"
         })
 
     df = pd.DataFrame(export_rows)
@@ -944,17 +944,10 @@ def create_excel_report(complaints):
         df.to_excel(writer, index=False, sheet_name="Complaints")
         ws = writer.sheets["Complaints"]
 
-        white = "FFFFFF"
-        navy = "18324B"
-        gold = "C5A46D"
-        blue = "DCEFFC"
+        white, navy, gold, blue = "FFFFFF", "18324B", "C5A46D", "DCEFFC"
 
         if ws.max_row >= 2:
-            table = Table(
-                displayName="ComplaintsTable",
-                ref=ws.dimensions
-            )
-
+            table = Table(displayName="ComplaintsTable", ref=ws.dimensions)
             table.tableStyleInfo = TableStyleInfo(
                 name="TableStyleMedium2",
                 showFirstColumn=False,
@@ -962,74 +955,62 @@ def create_excel_report(complaints):
                 showRowStripes=True,
                 showColumnStripes=False
             )
-
             ws.add_table(table)
 
         for cell in ws[1]:
-            cell.font = Font(
-                name="Arial",
-                size=12,
-                bold=True,
-                color=white
-            )
-
-            cell.fill = PatternFill(
-                fill_type="solid",
-                fgColor=navy
-            )
-
-            cell.alignment = Alignment(
-                horizontal="center",
-                vertical="center",
-                wrap_text=True
-            )
-
-            cell.border = Border(
-                bottom=Side(style="medium", color=gold)
-            )
+            cell.font = Font(name="Arial", size=12, bold=True, color=white)
+            cell.fill = PatternFill(fill_type="solid", fgColor=navy)
+            cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+            cell.border = Border(bottom=Side(style="medium", color=gold))
 
         for row in ws.iter_rows(min_row=2):
             for cell in row:
-                cell.font = Font(
-                    name="Arial",
-                    size=11,
-                    color=navy
-                )
-
-                cell.alignment = Alignment(
-                    horizontal="center",
-                    vertical="center",
-                    wrap_text=True
-                )
-
+                cell.font = Font(name="Arial", size=11, color=navy)
+                cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
                 if cell.row % 2 == 0:
-                    cell.fill = PatternFill(
-                        fill_type="solid",
-                        fgColor=blue
-                    )
+                    cell.fill = PatternFill(fill_type="solid", fgColor=blue)
+            ws.row_dimensions[row[0].row].height = 78
 
-            ws.row_dimensions[row[0].row].height = 55
-
-        widths = {
-            "A": 20,
-            "B": 25,
-            "C": 15,
-            "D": 20,
-            "E": 25,
-            "F": 55,
-            "G": 30,
-            "H": 28,
-            "I": 18
-        }
-
+        widths = {"A": 20, "B": 25, "C": 15, "D": 20, "E": 25, "F": 55, "G": 30, "H": 28, "I": 22}
         for column, width in widths.items():
             ws.column_dimensions[column].width = width
+
+        # إدراج الصورة نفسها داخل ملف Excel لكل شكوى.
+        for excel_row, complaint in enumerate(complaints, start=2):
+            image_path = complaint.get("image_path")
+            if not image_path:
+                continue
+
+            try:
+                image_data = get_complaint_image(client, image_path)
+
+                if isinstance(image_data, str) and image_data.startswith(("https://", "http://")):
+                    try:
+                        import requests
+                        response = requests.get(image_data, timeout=15)
+                        response.raise_for_status()
+                        image_data = response.content
+                    except Exception:
+                        image_data = None
+
+                if not isinstance(image_data, bytes) or not image_data:
+                    ws.cell(row=excel_row, column=9).value = "تعذر تحميل الصورة"
+                    continue
+
+                excel_image = XLImage(BytesIO(image_data))
+                scale = min(125 / excel_image.width, 85 / excel_image.height, 1)
+                excel_image.width = int(excel_image.width * scale)
+                excel_image.height = int(excel_image.height * scale)
+                excel_image.anchor = f"I{excel_row}"
+                ws.add_image(excel_image)
+
+            except Exception:
+                ws.cell(row=excel_row, column=9).value = "تعذر تحميل الصورة"
 
         ws.sheet_view.rightToLeft = True
         ws.freeze_panes = "A2"
         ws.sheet_view.showGridLines = False
         ws.row_dimensions[1].height = 45
-
         ws.sheet_properties.pageSetUpPr.fitToPage = True
         ws.page_setup.fitToWidth = 1
         ws.page_setup.fitToHeight = 0
@@ -1491,15 +1472,6 @@ def dashboard(client):
             )
         )
 
-        st.write("**ملاحظات المدير:**")
-        st.write(
-            get_value(
-                complaint,
-                "manager_notes",
-                default="لا توجد ملاحظات"
-            )
-        )
-
         # IMAGE ATTACHMENT
         st.divider()
         st.write("**المرفق:**")
@@ -1542,7 +1514,7 @@ def dashboard(client):
     """, unsafe_allow_html=True)
 
     if complaints:
-        excel_data = create_excel_report(complaints)
+        excel_data = create_excel_report(complaints, client)
 
         st.download_button(
             label="تحميل تقرير إكسل",
