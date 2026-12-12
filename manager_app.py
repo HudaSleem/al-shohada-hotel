@@ -377,28 +377,72 @@ def assign_display_numbers(complaints):
 
 def login_page():
 
+    from pathlib import Path
+
+    import base64
+
+    logo_path = Path(__file__).resolve().parent / "logo.png"
+
+    if logo_path.exists():
+
+        logo_base64 = base64.b64encode(
+
+            logo_path.read_bytes()
+
+        ).decode("utf-8")
+
+        st.markdown(
+
+            f"""
+
+            <div style="text-align:center; margin-bottom:15px;">
+
+                <img
+
+                    src="data:image/png;base64,{logo_base64}"
+
+                    style="width:300px; max-width:85%; height:auto; object-fit:contain;"
+
+                >
+
+            </div>
+
+            """,
+
+            unsafe_allow_html=True
+
+        )
+
     st.markdown(
+
         '<div class="hotel-title">AL SHOHADA HOTEL</div>',
+
         unsafe_allow_html=True
+
     )
 
     st.markdown(
-        '<div class="hotel-subtitle">'
-        'BY PALM RICH | MAKKAH'
-        '</div>',
+
+        '<div class="hotel-subtitle">BY PALM RICH | MAKKAH</div>',
+
         unsafe_allow_html=True
+
     )
 
     st.markdown(
-        '<div class="page-title">'
-        'Manager Login | تسجيل دخول المدير'
-        '</div>',
+
+        '<div class="page-title">Manager Login | تسجيل دخول المدير</div>',
+
         unsafe_allow_html=True
+
     )
 
     st.markdown(
+
         '<div class="page-title-line"></div>',
+
         unsafe_allow_html=True
+
     )
 
     left, center, right = st.columns([1, 1.4, 1])
@@ -406,61 +450,72 @@ def login_page():
     with center:
 
         email = st.text_input(
+
             "Email | البريد الإلكتروني",
+
             placeholder="Enter manager email"
+
         )
 
         password = st.text_input(
+
             "Password | كلمة المرور",
+
             type="password",
+
             placeholder="Enter password"
+
         )
 
         if st.button(
+
             "LOGIN | تسجيل الدخول",
+
             use_container_width=True
+
         ):
 
             if not email.strip() or not password:
-                st.warning(
-                    "فضلاً أدخلي البريد الإلكتروني وكلمة المرور."
-                )
+
+                st.warning("فضلاً أدخل البريد الإلكتروني وكلمة المرور.")
+
                 return
 
             try:
+
                 client = get_supabase()
 
                 response = client.auth.sign_in_with_password({
+
                     "email": email.strip(),
+
                     "password": password
+
                 })
 
                 session = response.session
 
                 if not session:
-                    st.error(
-                        "تعذر إنشاء جلسة تسجيل الدخول."
-                    )
+
+                    st.error("تعذر إنشاء جلسة تسجيل الدخول.")
+
                     return
 
-                st.session_state["access_token"] = (
-                    session.access_token
-                )
+                st.session_state["access_token"] = session.access_token
 
-                st.session_state["refresh_token"] = (
-                    session.refresh_token
-                )
+                st.session_state["refresh_token"] = session.refresh_token
 
                 st.success("تم تسجيل الدخول بنجاح.")
+
                 st.rerun()
 
             except Exception:
+
                 st.error(
-                    "تعذر تسجيل الدخول. "
-                    "تأكدي من البريد الإلكتروني وكلمة المرور."
+
+                    "تعذر تسجيل الدخول. تأكد من البريد الإلكتروني وكلمة المرور."
+
                 )
-
-
 # =====================================================
 # 7. LOAD COMPLAINTS
 # =====================================================
