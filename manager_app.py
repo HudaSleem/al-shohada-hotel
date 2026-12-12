@@ -532,7 +532,7 @@ def dashboard(client):
                 "معرّف الشكوى": None,
                 "حالة الشكوى": st.column_config.SelectboxColumn(
                     "حالة الشكوى",
-                    help="يمكن تحديد الحالة المناسبة لكل شكوى.",
+                   
                     options=STATUS_VALUES,
                     required=True
                 ),
