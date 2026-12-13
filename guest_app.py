@@ -203,14 +203,14 @@ st.markdown(
         text-align: center;
     }
 
-    .arabic-description {
-        font-family: sans-serif;
-        font-size: 17px;
-        color: #8A806F;
-        line-height: 2;
-        text-align: center;
-        direction: rtl;
-    }
+ .arabic-description {
+    font-family: sans-serif;
+    font-size: 17px;
+    color: #000000 !important;
+    line-height: 2;
+    text-align: center;
+    direction: rtl;
+}
 
     /* Guest feedback hours */
     .hours-description {
@@ -478,12 +478,13 @@ if st.session_state.page == "welcome":
                 We welcome your feedback and are always happy to help.
             </div>
             <div class="arabic-description">
-                نسعد بملاحظاتكم، ونسعى دائمًا لتقديم الأفضل لكم.
+                نسعد بملاحظاتكم ونسعى دائمًا لتقديم الأفضل لكم.
             </div>
             <div class="hours-description">
-               We welcome your suggestions and complaints 24 hours a day.
-               Our team will respond to all submissions between 8:00 AM and 8:00 PM.
-            </div>
+    We welcome your suggestions and complaints 24 hours a day.
+    <br>
+    Our team will respond to all submissions between 8:00 AM and 8:00 PM.
+</div>
             <div class="hours-arabic">
                 يسعدنا تلقي مقترحاتكم او شكواكم، إن وُجدت،
                 على مدار اليوم وسيتم الرد من الساعة 8:00 ص حتى 8:00 م.
