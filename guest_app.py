@@ -541,7 +541,7 @@ def save_complaint(
 
 if st.session_state.page == "welcome":
 
-    st.markdown(
+    st.html(
         textwrap.dedent(f"""
         <div class="welcome">
             {logo}
@@ -585,8 +585,7 @@ if st.session_state.page == "welcome":
                 على مدار اليوم وسيتم الرد من الساعة 8:00 ص حتى 8:00 م.
             </div>
         </div>
-        """),
-        unsafe_allow_html=True
+        """)
     )
 
     _, center, _ = st.columns([1, 2, 1])
