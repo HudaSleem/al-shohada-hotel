@@ -244,7 +244,7 @@ st.markdown(
  .arabic-description {
     font-family: sans-serif;
     font-size: 17px;
-    color: #000000 !important;
+    color: #172D46 !important;
     line-height: 2;
     text-align: center;
     direction: rtl;
