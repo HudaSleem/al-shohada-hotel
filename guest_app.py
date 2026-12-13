@@ -517,7 +517,7 @@ if st.session_state.page == "welcome":
         <div class="welcome">
             {logo}
             <div class="hotel-name">AL SHOHADA HOTEL</div>
-            <div class="divider">۞</div>
+            <div class="divider">◇</div>
             <div class="english-title">
                 Because Your Comfort Matters
             </div>
