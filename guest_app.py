@@ -184,7 +184,7 @@ st.markdown(
     width: 320px;
     max-width: 80%;
     height: 55px;
-    margin: 25px auto 35px;
+    margin: 15px auto 12px;
 
     display: flex;
     align-items: center;
@@ -216,7 +216,6 @@ st.markdown(
         #C49A3A
     );
 }
-
 @media (max-width: 768px) {
     .divider {
         width: 260px;
@@ -362,7 +361,19 @@ st.markdown(
             padding-right: 12px;
         }
     }
+/* Hide Streamlit GitHub and Fork toolbar */
 
+div[data-testid="stToolbar"] {
+    display: none !important;
+}
+
+div[data-testid="stStatusWidget"] {
+    display: none !important;
+}
+
+#MainMenu {
+    display: none !important;
+}
     </style>
     """,
     unsafe_allow_html=True
