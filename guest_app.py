@@ -185,73 +185,23 @@ st.markdown(
         margin: 5px 0 0;
     }
 
-    /* Gold geometric divider - CSS only, no SVG or special font symbol */
+    /* Long, soft gold divider */
     .divider {
-        width: 320px;
-        max-width: 80%;
-        height: 42px;
-        margin: 0 auto;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 12px;
-    }
-
-    .divider::before,
-    .divider::after {
-        content: "";
-        flex: 1;
-        height: 2px;
+        width: 85%;
+        max-width: 420px;
+        height: 5px;
+        margin: 12px auto 25px;
         background: linear-gradient(
             to right,
-            transparent,
-            #C49A3A
+            transparent 0%,
+            #D8C69F 15%,
+            #C49A3A 50%,
+            #D8C69F 85%,
+            transparent 100%
         );
-    }
-
-    .divider::after {
-        background: linear-gradient(
-            to left,
-            transparent,
-            #C49A3A
-        );
-    }
-
-    .diamond-mark {
-        width: 48px;
-        height: 48px;
-        flex: 0 0 48px;
-        position: relative;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-
-    .diamond-mark span {
-        position: absolute;
-        width: 29px;
-        height: 29px;
-        border: 2px solid #C49A3A;
-        transform: rotate(45deg);
-        box-sizing: border-box;
-    }
-
-    .diamond-mark span:nth-child(2) {
-        width: 21px;
-        height: 21px;
-    }
-
-    .diamond-mark span:nth-child(3) {
-        width: 12px;
-        height: 12px;
-        border-width: 1.5px;
-    }
-
-    .diamond-mark span:nth-child(4) {
-        width: 5px;
-        height: 5px;
-        background: #C49A3A;
-        border: none;
+        filter: blur(1.5px);
+        border-radius: 50%;
+        flex: 0 0 auto;
     }
 
     .english-title,
@@ -385,13 +335,9 @@ st.markdown(
         }
 
         .divider {
-            width: 260px;
-            height: 38px;
-            gap: 9px;
-        }
-
-        .diamond-mark {
-            transform: scale(0.9);
+            width: 85%;
+            max-width: 340px;
+            margin: 10px auto 22px;
         }
 
         .hours-description,
@@ -548,14 +494,7 @@ if st.session_state.page == "welcome":
 
             <div class="hotel-name">AL SHOHADA HOTEL</div>
 
-            <div class="divider">
-                <div class="diamond-mark">
-                    <span></span>
-                    <span></span>
-                    <span></span>
-                    <span></span>
-                </div>
-            </div>
+            <div class="divider"></div>
 
             <div class="english-title">
                 Because Your Comfort Matters
