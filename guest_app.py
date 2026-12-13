@@ -482,7 +482,6 @@ if st.session_state.page == "welcome":
             </div>
             <div class="hours-description">
     We welcome your suggestions and complaints 24 hours a day.
-    <br>
     Our team will respond to all submissions between 8:00 AM and 8:00 PM.
 </div>
             <div class="hours-arabic">
