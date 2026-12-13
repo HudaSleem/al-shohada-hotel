@@ -414,6 +414,30 @@ div[data-testid="stStatusWidget"] {
 #MainMenu {
     display: none !important;
 }
+.luxury-divider {
+    width: 65px;
+    height: 48px;
+    display: block;
+}
+
+.divider {
+    width: 320px;
+    max-width: 80%;
+    height: 48px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+}
+
+.divider::before,
+.divider::after {
+    content: "";
+    flex: 1;
+    height: 2px;
+    background: #C49A3A;
+}
     </style>
     """,
     unsafe_allow_html=True
@@ -558,11 +582,25 @@ if st.session_state.page == "welcome":
         <div class="welcome">
             {logo}
             <div class="hotel-name">AL SHOHADA HOTEL</div>
-            <div class="divider">
-    <span class="ornament">
-        <span></span>
-        <i></i>
-    </span>
+<div class="divider">
+    <svg viewBox="0 0 100 60"
+         xmlns="http://www.w3.org/2000/svg"
+         class="luxury-divider">
+
+        <g fill="none"
+           stroke="#C49A3A"
+           stroke-width="2">
+
+            <path d="M50 3 L78 30 L50 57 L22 30 Z"/>
+            <path d="M50 12 L68 30 L50 48 L32 30 Z"/>
+            <path d="M50 18 L62 30 L50 42 L38 30 Z"/>
+
+            <path d="M22 30 L50 12 L78 30"/>
+            <path d="M22 30 L50 48 L78 30"/>
+
+            <path d="M42 22 L58 38 L42 38 L58 22"/>
+        </g>
+    </svg>
 </div>
             <div class="english-title">
                 Because Your Comfort Matters
