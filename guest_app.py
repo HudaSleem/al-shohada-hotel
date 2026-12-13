@@ -177,30 +177,26 @@ st.markdown(
         letter-spacing: 4px;
         margin: 5px 0 0;
     }
-
-/* Luxury Islamic Decorative Divider */
+/* Luxury Geometric Gold Divider */
 
 .divider {
     width: 320px;
     max-width: 80%;
-    height: 32px;
-    margin: 0 auto 0;
+    height: 42px;
+    margin: 0 auto;
 
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 18px;
-
-    color: #C49A3A;
-    font-size: 36px;
-    font-family: Georgia, serif;
-    font-weight: normal;
+    position: relative;
 }
 
 .divider::before,
 .divider::after {
     content: "";
-    flex: 1;
+    position: absolute;
+    top: 50%;
+    width: 35%;
     height: 2px;
     background: linear-gradient(
         to right,
@@ -209,12 +205,57 @@ st.markdown(
     );
 }
 
+.divider::before {
+    left: 0;
+}
+
 .divider::after {
+    right: 0;
     background: linear-gradient(
         to left,
         transparent,
         #C49A3A
     );
+}
+
+.ornament {
+    position: relative;
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.ornament::before,
+.ornament::after,
+.ornament span {
+    content: "";
+    position: absolute;
+    width: 27px;
+    height: 27px;
+    border: 2px solid #C49A3A;
+    transform: rotate(45deg);
+}
+
+.ornament::after {
+    width: 19px;
+    height: 19px;
+}
+
+.ornament span {
+    width: 12px;
+    height: 12px;
+    border-width: 1.5px;
+}
+
+.ornament i {
+    width: 5px;
+    height: 5px;
+    background: #C49A3A;
+    transform: rotate(45deg);
+    position: absolute;
+}
 }@media (max-width: 768px) {
     .divider {
         width: 260px;
@@ -517,7 +558,12 @@ if st.session_state.page == "welcome":
         <div class="welcome">
             {logo}
             <div class="hotel-name">AL SHOHADA HOTEL</div>
-            <div class="divider">◇</div>
+            <div class="divider">
+    <span class="ornament">
+        <span></span>
+        <i></i>
+    </span>
+</div>
             <div class="english-title">
                 Because Your Comfort Matters
             </div>
