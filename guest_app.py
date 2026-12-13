@@ -481,7 +481,8 @@ if st.session_state.page == "welcome":
                 نسعد بملاحظاتكم، ونسعى دائمًا لتقديم الأفضل لكم.
             </div>
             <div class="hours-description">
-               We welcome your suggestions and complaints 24 hours a day. Our team will respond to all submissions between 8:00 AM and 8:00 PM.
+               We welcome your suggestions and complaints 24 hours a day.
+               Our team will respond to all submissions between 8:00 AM and 8:00 PM.
             </div>
             <div class="hours-arabic">
                 يسعدنا تلقي مقترحاتكم او شكواكم، إن وُجدت،
