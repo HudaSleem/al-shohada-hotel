@@ -175,7 +175,7 @@ st.markdown(
         font-size: clamp(34px, 5vw, 60px);
         font-weight: bold;
         letter-spacing: 4px;
-        margin: 10px 0;
+        margin: 5px 0 0;
     }
 
 /* Luxury Islamic Decorative Divider */
@@ -183,8 +183,8 @@ st.markdown(
 .divider {
     width: 320px;
     max-width: 80%;
-    height: 55px;
-    margin: 15px auto 12px;
+    height: 32px;
+    margin: 0 auto 0;
 
     display: flex;
     align-items: center;
@@ -192,7 +192,7 @@ st.markdown(
     gap: 18px;
 
     color: #C49A3A;
-    font-size: 43px;
+    font-size: 36px;
     font-family: Georgia, serif;
     font-weight: normal;
 }
@@ -215,8 +215,7 @@ st.markdown(
         transparent,
         #C49A3A
     );
-}
-@media (max-width: 768px) {
+}@media (max-width: 768px) {
     .divider {
         width: 260px;
         font-size: 38px;
