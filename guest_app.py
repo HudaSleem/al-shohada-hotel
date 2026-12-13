@@ -481,12 +481,12 @@ if st.session_state.page == "welcome":
                 نسعد بملاحظاتكم، ونسعى دائمًا لتقديم الأفضل لكم.
             </div>
             <div class="hours-description">
-                We are pleased to receive your suggestions and complaints,
-                if any, daily from 8:00 AM to 8:00 PM.
+                We are pleased to receive your suggestions or complaints,
+                , daily from 8:00 AM to 8:00 PM.
             </div>
             <div class="hours-arabic">
-                يسعدنا استقبال مقترحاتكم وشكاويكم، إن وُجدت،
-                يوميًا من الساعة 8:00 صباحًا حتى 8:00 مساءً.
+                يسعدنا تلقي مقترحاتكم او شكواكم، إن وُجدت،
+                على مدار اليوم وسيتم الرد من الساعة 8:00 ص حتى 8:00 م.
             </div>
         </div>
         """,
