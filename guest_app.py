@@ -178,12 +178,52 @@ st.markdown(
         margin: 10px 0;
     }
 
+/* Luxury Islamic Decorative Divider */
+
+.divider {
+    width: 320px;
+    max-width: 80%;
+    height: 55px;
+    margin: 25px auto 35px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+
+    color: #C49A3A;
+    font-size: 43px;
+    font-family: Georgia, serif;
+    font-weight: normal;
+}
+
+.divider::before,
+.divider::after {
+    content: "";
+    flex: 1;
+    height: 2px;
+    background: linear-gradient(
+        to right,
+        transparent,
+        #C49A3A
+    );
+}
+
+.divider::after {
+    background: linear-gradient(
+        to left,
+        transparent,
+        #C49A3A
+    );
+}
+
+@media (max-width: 768px) {
     .divider {
-        width: 100px;
-        height: 3px;
-        background: #d6b36a;
+        width: 260px;
+        font-size: 38px;
         margin: 20px auto 30px;
     }
+}
 
     .english-title,
     .arabic-title {
@@ -467,7 +507,7 @@ if st.session_state.page == "welcome":
         <div class="welcome">
             {logo}
             <div class="hotel-name">AL SHOHADA HOTEL</div>
-            <div class="divider"></div>
+            <div class="divider">❀</div>
             <div class="english-title">
                 Because Your Comfort Matters
             </div>
