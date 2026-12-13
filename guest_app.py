@@ -3,6 +3,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 import uuid
 import base64
+import textwrap
 from supabase import create_client
 from ai_service import classify_department, NEEDS_REVIEW
 
@@ -541,7 +542,7 @@ def save_complaint(
 if st.session_state.page == "welcome":
 
     st.markdown(
-        f"""
+        textwrap.dedent(f"""
         <div class="welcome">
             {logo}
 
@@ -584,7 +585,7 @@ if st.session_state.page == "welcome":
                 على مدار اليوم وسيتم الرد من الساعة 8:00 ص حتى 8:00 م.
             </div>
         </div>
-        """,
+        """),
         unsafe_allow_html=True
     )
 
