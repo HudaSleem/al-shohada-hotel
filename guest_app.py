@@ -124,7 +124,13 @@ st.markdown(
     #MainMenu,
     footer,
     header {
-        display: none;
+        display: none !important;
+    }
+
+    /* Hide Streamlit toolbar / GitHub-Fork controls where supported */
+    div[data-testid="stToolbar"],
+    div[data-testid="stStatusWidget"] {
+        display: none !important;
     }
 
     .stApp {
@@ -177,92 +183,75 @@ st.markdown(
         letter-spacing: 4px;
         margin: 5px 0 0;
     }
-/* Luxury Geometric Gold Divider */
 
-.divider {
-    width: 320px;
-    max-width: 80%;
-    height: 42px;
-    margin: 0 auto;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    position: relative;
-}
-
-.divider::before,
-.divider::after {
-    content: "";
-    position: absolute;
-    top: 50%;
-    width: 35%;
-    height: 2px;
-    background: linear-gradient(
-        to right,
-        transparent,
-        #C49A3A
-    );
-}
-
-.divider::before {
-    left: 0;
-}
-
-.divider::after {
-    right: 0;
-    background: linear-gradient(
-        to left,
-        transparent,
-        #C49A3A
-    );
-}
-
-.ornament {
-    position: relative;
-    width: 48px;
-    height: 48px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.ornament::before,
-.ornament::after,
-.ornament span {
-    content: "";
-    position: absolute;
-    width: 27px;
-    height: 27px;
-    border: 2px solid #C49A3A;
-    transform: rotate(45deg);
-}
-
-.ornament::after {
-    width: 19px;
-    height: 19px;
-}
-
-.ornament span {
-    width: 12px;
-    height: 12px;
-    border-width: 1.5px;
-}
-
-.ornament i {
-    width: 5px;
-    height: 5px;
-    background: #C49A3A;
-    transform: rotate(45deg);
-    position: absolute;
-}
-}@media (max-width: 768px) {
+    /* Gold geometric divider - CSS only, no SVG or special font symbol */
     .divider {
-        width: 260px;
-        font-size: 38px;
-        margin: 20px auto 30px;
+        width: 320px;
+        max-width: 80%;
+        height: 42px;
+        margin: 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
     }
-}
+
+    .divider::before,
+    .divider::after {
+        content: "";
+        flex: 1;
+        height: 2px;
+        background: linear-gradient(
+            to right,
+            transparent,
+            #C49A3A
+        );
+    }
+
+    .divider::after {
+        background: linear-gradient(
+            to left,
+            transparent,
+            #C49A3A
+        );
+    }
+
+    .diamond-mark {
+        width: 48px;
+        height: 48px;
+        flex: 0 0 48px;
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .diamond-mark span {
+        position: absolute;
+        width: 29px;
+        height: 29px;
+        border: 2px solid #C49A3A;
+        transform: rotate(45deg);
+        box-sizing: border-box;
+    }
+
+    .diamond-mark span:nth-child(2) {
+        width: 21px;
+        height: 21px;
+    }
+
+    .diamond-mark span:nth-child(3) {
+        width: 12px;
+        height: 12px;
+        border-width: 1.5px;
+    }
+
+    .diamond-mark span:nth-child(4) {
+        width: 5px;
+        height: 5px;
+        background: #C49A3A;
+        border: none;
+    }
 
     .english-title,
     .arabic-title {
@@ -282,14 +271,14 @@ st.markdown(
         text-align: center;
     }
 
- .arabic-description {
-    font-family: sans-serif;
-    font-size: 17px;
-    color: #65758A !important;
-    line-height: 2;
-    text-align: center;
-    direction: rtl;
-}
+    .arabic-description {
+        font-family: sans-serif;
+        font-size: 17px;
+        color: #172D46 !important;
+        line-height: 2;
+        text-align: center;
+        direction: rtl;
+    }
 
     /* Guest feedback hours */
     .hours-description {
@@ -394,6 +383,16 @@ st.markdown(
             font-size: 30px !important;
         }
 
+        .divider {
+            width: 260px;
+            height: 38px;
+            gap: 9px;
+        }
+
+        .diamond-mark {
+            transform: scale(0.9);
+        }
+
         .hours-description,
         .hours-arabic {
             font-size: 14px;
@@ -401,43 +400,7 @@ st.markdown(
             padding-right: 12px;
         }
     }
-/* Hide Streamlit GitHub and Fork toolbar */
 
-div[data-testid="stToolbar"] {
-    display: none !important;
-}
-
-div[data-testid="stStatusWidget"] {
-    display: none !important;
-}
-
-#MainMenu {
-    display: none !important;
-}
-.luxury-divider {
-    width: 65px;
-    height: 48px;
-    display: block;
-}
-
-.divider {
-    width: 320px;
-    max-width: 80%;
-    height: 48px;
-    margin: 0 auto;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-}
-
-.divider::before,
-.divider::after {
-    content: "";
-    flex: 1;
-    height: 2px;
-    background: #C49A3A;
-}
     </style>
     """,
     unsafe_allow_html=True
@@ -581,46 +544,43 @@ if st.session_state.page == "welcome":
         f"""
         <div class="welcome">
             {logo}
+
             <div class="hotel-name">AL SHOHADA HOTEL</div>
-<div class="divider">
-    <svg viewBox="0 0 100 60"
-         xmlns="http://www.w3.org/2000/svg"
-         class="luxury-divider">
 
-        <g fill="none"
-           stroke="#C49A3A"
-           stroke-width="2">
+            <div class="divider">
+                <div class="diamond-mark">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </div>
+            </div>
 
-            <path d="M50 3 L78 30 L50 57 L22 30 Z"/>
-            <path d="M50 12 L68 30 L50 48 L32 30 Z"/>
-            <path d="M50 18 L62 30 L50 42 L38 30 Z"/>
-
-            <path d="M22 30 L50 12 L78 30"/>
-            <path d="M22 30 L50 48 L78 30"/>
-
-            <path d="M42 22 L58 38 L42 38 L58 22"/>
-        </g>
-    </svg>
-</div>
             <div class="english-title">
                 Because Your Comfort Matters
             </div>
+
             <div class="arabic-title">
                 لأن راحتكم تستحق اهتمامنا
             </div>
+
             <div class="english-description">
                 We welcome your feedback and are always happy to help.
             </div>
+
             <div class="arabic-description">
                 نسعد بملاحظاتكم ونسعى دائمًا لتقديم الأفضل لكم.
             </div>
+
             <div class="hours-description">
-    We welcome your suggestions and complaints 24 hours a day.
-    Our team will respond to all submissions between <br>
-    8:00 AM and 8:00 PM.
-</div>
+                We welcome your suggestions and complaints 24 hours a day.
+                Our team will respond to all submissions between
+                <br>
+                8:00 AM and 8:00 PM.
+            </div>
+
             <div class="hours-arabic">
-                يسعدنا تلقي مقترحاتكم او شكواكم، إن وُجدت،
+                يسعدنا تلقي مقترحاتكم أو شكواكم، إن وُجدت،
                 على مدار اليوم وسيتم الرد من الساعة 8:00 ص حتى 8:00 م.
             </div>
         </div>
