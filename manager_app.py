@@ -615,7 +615,7 @@ def save_department_correction(client, complaint_id, selected_department):
     if not response.data:
         raise RuntimeError(
             "لم يتم تأكيد حفظ التعديل من قاعدة البيانات. "
-            "تحقق من صلاحيات المدير على جدول complaints."
+            "تحققي من صلاحيات المدير على جدول complaints."
         )
     return True
 
@@ -635,7 +635,7 @@ def save_assigned_employee(client, complaint_id, employee_name):
     if not response.data:
         raise RuntimeError(
             "لم يتم تأكيد حفظ اسم الموظف. "
-            "تأكد من إضافة عمود assigned_employee في Supabase."
+            "تأكدي من إضافة عمود assigned_employee في Supabase."
         )
     return True
 
@@ -720,7 +720,7 @@ def archive_all_complaints(client):
     if remaining:
         raise RuntimeError(
             "تم نسخ الشكاوى إلى الأرشيف، لكن بقيت سجلات في الجدول الحالي. "
-            "تحقق من صلاحيات الحذف في Supabase."
+            "تحققي من صلاحيات الحذف في Supabase."
         )
 
     return len(records)
@@ -915,23 +915,21 @@ def dashboard(client):
         st.session_state["auto_attempted_ids"] = set()
         st.rerun()
 
-    # START A NEW MONTH - visible in the main dashboard, not hidden in sidebar
+    # START A NEW MONTH - visible in the main dashboard
     st.divider()
-    archive_col, archive_note_col = st.columns([1, 2])
+    st.markdown("### إدارة الشهر")
+    if st.button(
+        "أرشفة الشكاوى وبدء شهر جديد",
+        use_container_width=True,
+        type="primary",
+        key="open_archive_confirmation_main"
+    ):
+        st.session_state["confirm_archive_month"] = True
 
-    with archive_col:
-        if st.button(
-            "🗃️ أرشفة الشكاوى وبدء شهر جديد",
-            use_container_width=True,
-            type="primary",
-            key="open_archive_confirmation_main"
-        ):
-            st.session_state["confirm_archive_month"] = True
-
-    with archive_note_col:
-        st.caption(
-         
-        )
+    st.info(
+        "تُنقل الشكاوى الحالية إلى الأرشيف أولًا، ثم يُفرّغ سجل الشكاوى "
+        "لاستقبال شكاوى الشهر الجديد."
+    )
 
     if st.session_state.get("confirm_archive_month"):
         st.warning(
@@ -1203,14 +1201,14 @@ def dashboard(client):
             column_config={
                 "الموظف المسؤول": st.column_config.TextColumn(
                     "الموظف المسؤول",
-                    help="كتابة اسم الموظف المسؤول .",
+                    help="اكتبي اسم الموظف المسؤول مباشرة في صف الشكوى.",
                     max_chars=120
                 )
             }
         )
 
         if st.button(
-            "حفظ ",
+            "حفظ أسماء الموظفين من الجدول",
             key="save_inline_employees",
             use_container_width=True
         ):
@@ -1242,13 +1240,18 @@ def dashboard(client):
                         saved_count += 1
 
                 st.success(
-                    f"تم الحفظ بنجاح. عدد التعديلات: {saved_count}"
+                    f"تم حفظ أسماء الموظفين بنجاح. عدد التعديلات: {saved_count}"
                 )
                 st.rerun()
 
             except Exception as error:
-                st.error("تعذر حفظ التعديلات.")
+                st.error("تعذر حفظ التعديلات على أسماء الموظفين.")
                 st.caption(str(error))
+
+        st.caption(
+            "لتحديد الموظف: اضغطي على خلية «الموظف المسؤول» في صف الشكوى "
+            "واكتبي الاسم، ثم اضغطي زر حفظ أسماء الموظفين من الجدول."
+        )
 
         st.markdown("### تفاصيل الشكوى")
 
@@ -1354,7 +1357,7 @@ def dashboard(client):
                     st.success("تم حفظ القسم بنجاح.")
                     st.rerun()
                 except Exception as error:
-                    st.error("تعذر حفظ القسم. المحاولة مرة أخرى.")
+                    st.error("تعذر حفظ القسم. حاولي مرة أخرى.")
                     st.caption(str(error))
 
         # COMPLAINT TEXT
@@ -1385,7 +1388,7 @@ def dashboard(client):
             else:
                 st.error(
                     "تعذر تحميل الصورة من التخزين. "
-         
+                    "تحققي من مسار الصورة وصلاحيات Storage."
                 )
                 st.caption(
                     f"Image path: {clean_image_path(image_path)}"
