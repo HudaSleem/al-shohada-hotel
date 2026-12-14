@@ -1955,32 +1955,25 @@ def dashboard(client):
 
     with st.container(border=True):
 
-        st.markdown(
-            """
-            <div style="
-                text-align:center;
-                padding:15px 10px 8px 10px;
-            ">
-                <div style="
-                    color:#18324B;
-                    font-size:23px;
-                    font-weight:800;
-                ">
-                    أرشفة الشكاوى
-                </div>
-
-                <div style="
-                    color:#B18B52;
-                    font-size:14px;
-                    font-weight:600;
-                    margin-top:8px;
-                ">
-                    حفظ سجلات الشهر الحالي والاستعداد لشهر جديد
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
+        st.html("""
+<div style="text-align:center; padding:18px 10px 12px;">
+    <div style="
+        color:#18324B;
+        font-size:25px;
+        font-weight:800;
+    ">
+        أرشفة الشكاوى
+    </div>
+    <div style="
+        color:#B18B52;
+        font-size:14px;
+        font-weight:600;
+        margin-top:10px;
+    ">
+        حفظ سجلات الشهر الحالي والاستعداد لشهر جديد
+    </div>
+</div>
+""")
 
         st.write("")
 
@@ -2019,23 +2012,17 @@ def dashboard(client):
                 ):
                     try:
                         with st.spinner("جاري أرشفة الشكاوى..."):
-
-                            archived_total = archive_all_complaints(
-                                client
-                            )
+                            archived_total = archive_all_complaints(client)
 
                         st.session_state["confirm_archive_month"] = False
 
                         st.success(
                             f"تمت أرشفة {archived_total} شكوى بنجاح."
                         )
-
                         st.rerun()
 
                     except Exception as error:
-                        st.error(
-                            "تعذرت أرشفة الشكاوى."
-                        )
+                        st.error("تعذرت أرشفة الشكاوى.")
                         st.caption(str(error))
 
             with cancel_col:
