@@ -1660,13 +1660,6 @@ def dashboard(client):
                         width="medium"
                     ),
 
-                "ملاحظات المدير":
-                    st.column_config.TextColumn(
-                        "ملاحظات المدير",
-                        help="اكتبي ملاحظاتك حول الشكوى",
-                        max_chars=1000,
-                        width="large"
-                    ),
 
                 "الشكوى":
                     st.column_config.TextColumn(
