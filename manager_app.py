@@ -2000,7 +2000,7 @@ def dashboard(client):
                 if selected_department_to_save == NEEDS_REVIEW:
 
                     st.warning(
-                        "اختاري قسمًا من القائمة قبل الحفظ."
+                        "اختيار قسمًا من القائمة قبل الحفظ."
                     )
 
                 else:
@@ -2047,7 +2047,7 @@ def dashboard(client):
         font-weight:600;
         margin-top:10px;
     ">
-        حفظ سجلات الشهر الحالي والاستعداد لشهر جديد
+        ابدءد
     </div>
 </div>
 """)
