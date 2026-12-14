@@ -2039,7 +2039,7 @@ def dashboard(client):
         font-size:25px;
         font-weight:800;
     ">
-        أرشفة الشكاوى
+        
     </div>
     <div style="
         color:#B18B52;
@@ -2060,7 +2060,7 @@ def dashboard(client):
 
         with archive_col2:
             if st.button(
-                "أبدء الارشفة ",
+                "أرشفة الشكاوى  ",
                 key="open_archive_confirmation_main",
                 use_container_width=True,
                 type="primary"
