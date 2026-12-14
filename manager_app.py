@@ -188,16 +188,39 @@ hr { border-color: #B8D0E2 !important; }
 [data-testid="stSidebar"] { text-align: right !important; }
 [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] { text-align: right !important; }
 
-/* Center the statistics table headings as well as its cell values */
-[data-testid="stDataFrame"] th,
-[data-testid="stDataFrame"] [role="columnheader"],
-[data-testid="stDataFrame"] [role="gridcell"] {
-    text-align: center !important;
-    justify-content: center !important;
+/* Statistics table: HTML table guarantees centered headers and cells */
+.stats-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid #D9E1E8;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.78);
 }
-[data-testid="stDataFrame"] [role="columnheader"] * {
-    text-align: center !important;
+.stats-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    direction: rtl;
+    font-family: 'Tajawal', sans-serif !important;
 }
+.stats-table th,
+.stats-table td {
+    text-align: center !important;
+    vertical-align: middle !important;
+    padding: 12px 10px;
+    border-bottom: 1px solid #E3E8ED;
+    overflow-wrap: anywhere;
+}
+.stats-table th {
+    color: #18324B;
+    background: #EAF1F6;
+    font-weight: 800;
+}
+.stats-table td {
+    color: #263746;
+    font-weight: 500;
+}
+.stats-table tbody tr:last-child td { border-bottom: 0; }
 
 @keyframes fadeInUp {
     from { opacity: 0; transform: translateY(16px); }
@@ -670,40 +693,35 @@ def dashboard(client):
         for department, count in sorted(classified_counts.items(), key=lambda item: item[1], reverse=True):
             percentage = count / classified_total * 100 if classified_total else 0
             stats_data.append({"القسم": department_arabic(department), "عدد الشكاوي": count, "النسبة": f"{percentage:.1f}%"})
-        stats_df = pd.DataFrame(stats_data)
+        # A regular HTML table guarantees centered headers and cell values.
+        # Streamlit's dataframe grid may ignore CSS/Pandas Styler alignment.
+        table_rows_html = ""
+        for row in stats_data:
+            table_rows_html += f"""
+                <tr>
+                    <td>{row["القسم"]}</td>
+                    <td>{row["عدد الشكاوي"]}</td>
+                    <td>{row["النسبة"]}</td>
+                </tr>
+            """
 
-        # Apply alignment directly to the Pandas Styler so both column
-        # headings and cell values are centered in Streamlit's table.
-        stats_styler = (
-            stats_df.style
-            .set_properties(**{
-                "text-align": "center",
-                "vertical-align": "middle"
-            })
-            .set_table_styles([
-                {
-                    "selector": "th.col_heading",
-                    "props": [
-                        ("text-align", "center !important"),
-                        ("vertical-align", "middle"),
-                        ("font-weight", "700")
-                    ]
-                },
-                {
-                    "selector": "td",
-                    "props": [
-                        ("text-align", "center !important"),
-                        ("vertical-align", "middle")
-                    ]
-                }
-            ])
-        )
-
-        st.dataframe(
-            stats_styler,
-            use_container_width=True,
-            hide_index=True
-        )
+        stats_table_html = f"""
+        <div class="stats-table-wrap">
+            <table class="stats-table">
+                <thead>
+                    <tr>
+                        <th>القسم</th>
+                        <th>عدد الشكاوي</th>
+                        <th>النسبة</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {table_rows_html}
+                </tbody>
+            </table>
+        </div>
+        """
+        st.markdown(stats_table_html, unsafe_allow_html=True)
     else:
         st.info("لا توجد شكاوي مصنفة حتى الآن.")
 
