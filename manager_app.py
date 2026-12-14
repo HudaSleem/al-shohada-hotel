@@ -1782,20 +1782,22 @@ def dashboard(client):
                 )
 
                 st.caption(str(error))
-
+# =================================================
+        # COMPLAINT DETAILS - ALL IN ONE SECTION
         # =================================================
-        # COMPLAINT DETAILS
-        # =================================================
 
-        st.markdown("### تفاصيل الشكوى")
+        st.divider()
+
+        st.markdown(
+            '<div class="section-heading">تفاصيل الشكوى</div>',
+            unsafe_allow_html=True
+        )
 
         complaint_options = {
-
             (
                 f"الشكوى رقم {item.get('_display_number')} — "
                 f"{get_value(item, 'guest_name', default='نزيل')}"
             ): item
-
             for item in filtered
         }
 
@@ -1806,9 +1808,7 @@ def dashboard(client):
             key="selected_complaint_details"
         )
 
-        complaint = complaint_options[
-            selected_complaint_label
-        ]
+        complaint = complaint_options[selected_complaint_label]
 
         display_number = complaint.get(
             "_display_number",
@@ -1823,215 +1823,253 @@ def dashboard(client):
             default="نزيل"
         )
 
-        st.markdown("---")
+        # -------------------------------------------------
+        # ALL COMPLAINT INFORMATION
+        # -------------------------------------------------
 
-        col1, col2 = st.columns(2)
+        with st.container(border=True):
 
-        with col1:
+            st.markdown("### معلومات النزيل والشكوى")
 
-            st.write("**اسم النزيل:**")
-            st.write(guest_name)
+            col1, col2 = st.columns(2)
 
-            st.write("**رقم الغرفة:**")
-            st.write(
-                get_value(
-                    complaint,
-                    "room_number",
-                    "room"
-                )
-            )
+            with col1:
 
-            st.write("**رقم الهاتف:**")
-            st.write(
-                get_value(
-                    complaint,
-                    "mobile"
-                )
-            )
+                st.write("**اسم النزيل:**")
+                st.write(guest_name)
 
-            st.write("**الموظف المذكور في الشكوى:**")
-            st.write(
-                get_value(
-                    complaint,
-                    "responsible_person",
-                    default="غير محدد"
-                )
-            )
-
-            st.write("**الموظف المسؤول عن المتابعة:**")
-            st.write(
-                get_value(
-                    complaint,
-                    "assigned_employee",
-                    default="لم يتم تحديد الموظف"
-                )
-            )
-
-        with col2:
-
-            st.write("**رقم الشكوى:**")
-            st.write(display_number)
-
-            st.write("**التاريخ:**")
-            st.write(
-                format_datetime(
-                    complaint.get("created_at")
-                )
-            )
-
-            st.write("**حالة التصنيف:**")
-            st.write(
-                get_value(
-                    complaint,
-                    "ai_status",
-                    default="Manual"
-                )
-            )
-
-            st.write("**القسم:**")
-
-            if needs_manager_review(complaint):
-                st.warning("بانتظار تحديد القسم")
-            else:
-                st.success(
-                    department_bilingual(
-                        complaint.get("department")
+                st.write("**رقم الغرفة:**")
+                st.write(
+                    get_value(
+                        complaint,
+                        "room_number",
+                        "room",
+                        default="غير متوفر"
                     )
                 )
 
-        # =================================================
-        # MANAGER DEPARTMENT CORRECTION
-        # =================================================
-
-        st.divider()
-
-        st.markdown("**تعديل القسم**")
-
-        current_department = normalize_department(
-            complaint.get("department")
-        )
-
-        department_options = [
-            NEEDS_REVIEW
-        ] + DEPARTMENTS
-
-        if current_department not in department_options:
-            current_department = NEEDS_REVIEW
-
-        current_index = department_options.index(
-            current_department
-        )
-
-        selected_department_to_save = st.selectbox(
-
-            "اختيار القسم الصحيح",
-
-            department_options,
-
-            index=current_index,
-
-            format_func=lambda value: (
-                "بانتظار تحديد القسم"
-                if value == NEEDS_REVIEW
-                else department_bilingual(value)
-            ),
-
-            key=f"department_choice_{database_id}"
-        )
-
-        if st.button(
-            "حفظ القسم",
-            key=f"save_department_{database_id}",
-            use_container_width=True
-        ):
-
-            if selected_department_to_save == NEEDS_REVIEW:
-
-                st.warning(
-                    "اختاري قسمًا من القائمة قبل الحفظ."
+                st.write("**رقم الهاتف:**")
+                st.write(
+                    get_value(
+                        complaint,
+                        "mobile",
+                        default="غير متوفر"
+                    )
                 )
 
-            else:
+                st.write("**الموظف المذكور في الشكوى:**")
+                st.write(
+                    get_value(
+                        complaint,
+                        "responsible_person",
+                        default="غير محدد"
+                    )
+                )
+
+                st.write("**الموظف المسؤول عن المتابعة:**")
+                st.write(
+                    get_value(
+                        complaint,
+                        "assigned_employee",
+                        default="لم يتم تحديد الموظف"
+                    )
+                )
+
+            with col2:
+
+                st.write("**رقم الشكوى:**")
+                st.write(display_number)
+
+                st.write("**التاريخ والوقت:**")
+                st.write(
+                    format_datetime(
+                        complaint.get("created_at")
+                    )
+                )
+
+                st.write("**حالة التصنيف:**")
+                st.write(
+                    get_value(
+                        complaint,
+                        "ai_status",
+                        default="Manual"
+                    )
+                )
+
+                st.write("**القسم الحالي:**")
+
+                if needs_manager_review(complaint):
+                    st.warning("بانتظار تحديد القسم")
+                else:
+                    st.success(
+                        department_bilingual(
+                            complaint.get("department")
+                        )
+                    )
+
+            # -------------------------------------------------
+            # COMPLAINT TEXT
+            # -------------------------------------------------
+
+            st.divider()
+
+            st.markdown("### نص الشكوى")
+
+            st.write(
+                get_value(
+                    complaint,
+                    "complaint",
+                    default="لا يوجد نص"
+                )
+            )
+
+            # -------------------------------------------------
+            # MANAGER NOTES
+            # -------------------------------------------------
+
+            st.divider()
+
+            st.markdown("### ملاحظات المدير")
+
+            manager_notes_value = get_value(
+                complaint,
+                "manager_notes",
+                default=""
+            )
+
+            notes_input = st.text_area(
+                "كتابة أو تعديل ملاحظات المدير",
+                value=manager_notes_value,
+                placeholder="اكتبي ملاحظاتك حول هذه الشكوى...",
+                height=120,
+                max_chars=1000,
+                key=f"details_manager_notes_{database_id}"
+            )
+
+            if st.button(
+                "حفظ ملاحظات المدير",
+                key=f"save_details_notes_{database_id}",
+                use_container_width=True
+            ):
 
                 try:
-
-                    save_department_correction(
+                    save_manager_notes(
                         client,
                         database_id,
-                        selected_department_to_save
+                        notes_input
                     )
 
-                    st.success(
-                        "تم حفظ القسم بنجاح."
-                    )
-
+                    st.success("تم حفظ ملاحظات المدير بنجاح.")
                     st.rerun()
 
                 except Exception as error:
-
-                    st.error(
-                        "تعذر حفظ القسم."
-                    )
-
+                    st.error("تعذر حفظ ملاحظات المدير.")
                     st.caption(str(error))
 
-        # =================================================
-        # COMPLAINT TEXT
-        # =================================================
+            # -------------------------------------------------
+            # IMAGE ATTACHMENT
+            # -------------------------------------------------
 
-        st.divider()
+            st.divider()
 
-        st.write("**نص الشكوى:**")
+            st.markdown("### المرفق")
 
-        st.write(
-            get_value(
-                complaint,
-                "complaint",
-                default="لا يوجد نص"
-            )
-        )
+            image_path = complaint.get("image_path")
 
+            if image_path:
 
-        # =================================================
-        # IMAGE ATTACHMENT
-        # =================================================
-
-        st.divider()
-
-        st.write("**المرفق:**")
-
-        image_path = complaint.get("image_path")
-
-        if image_path:
-
-            image_data = get_complaint_image(
-                client,
-                image_path
-            )
-
-            if image_data is not None:
-
-                st.image(
-                    image_data,
-                    caption="صورة الشكوى",
-                    use_container_width=True
+                image_data = get_complaint_image(
+                    client,
+                    image_path
                 )
+
+                if image_data is not None:
+
+                    st.image(
+                        image_data,
+                        caption="صورة الشكوى",
+                        use_container_width=True
+                    )
+
+                else:
+
+                    st.error("تعذر تحميل الصورة.")
 
             else:
 
-                st.error(
-                    "تعذر تحميل الصورة."
+                st.info(
+                    "لا توجد صورة مرفقة لهذه الشكوى."
                 )
 
-                st.caption(
-                    f"Image path: {clean_image_path(image_path)}"
-                )
+        # =================================================
+        # DEPARTMENT CORRECTION - AFTER ALL DETAILS
+        # =================================================
 
-        else:
+        st.divider()
 
-            st.info(
-                "لا توجد صورة مرفقة لهذه الشكوى."
+        with st.container(border=True):
+
+            st.markdown(
+                '<div class="section-heading">تعديل القسم</div>',
+                unsafe_allow_html=True
             )
+
+            current_department = normalize_department(
+                complaint.get("department")
+            )
+
+            department_options = [
+                NEEDS_REVIEW
+            ] + DEPARTMENTS
+
+            if current_department not in department_options:
+                current_department = NEEDS_REVIEW
+
+            current_index = department_options.index(
+                current_department
+            )
+
+            selected_department_to_save = st.selectbox(
+                "اختيار القسم الصحيح",
+                department_options,
+                index=current_index,
+                format_func=lambda value: (
+                    "بانتظار تحديد القسم"
+                    if value == NEEDS_REVIEW
+                    else department_bilingual(value)
+                ),
+                key=f"department_choice_{database_id}"
+            )
+
+            if st.button(
+                "حفظ القسم",
+                key=f"save_department_{database_id}",
+                use_container_width=True
+            ):
+
+                if selected_department_to_save == NEEDS_REVIEW:
+
+                    st.warning(
+                        "اختاري قسمًا من القائمة قبل الحفظ."
+                    )
+
+                else:
+
+                    try:
+
+                        save_department_correction(
+                            client,
+                            database_id,
+                            selected_department_to_save
+                        )
+
+                        st.success("تم حفظ القسم بنجاح.")
+                        st.rerun()
+
+                    except Exception as error:
+
+                        st.error("تعذر حفظ القسم.")
+                        st.caption(str(error))
 
     else:
 
