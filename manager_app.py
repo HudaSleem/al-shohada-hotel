@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 import base64
+import uuid
 
 from pathlib import Path
 from io import BytesIO
@@ -640,6 +641,92 @@ def save_assigned_employee(client, complaint_id, employee_name):
 
 
 # =====================================================
+# 12. ARCHIVE OLD MONTH / START NEW MONTH
+# =====================================================
+
+def archive_all_complaints(client):
+    """
+    Copy every complaint to complaints_archive first.
+    Delete from the active complaints table only after the archive insert succeeds.
+    """
+    source_response = (
+        client.table("complaints")
+        .select("*")
+        .order("id", desc=True)
+        .execute()
+    )
+    records = source_response.data or []
+
+    if not records:
+        return 0
+
+    archive_batch_id = str(uuid.uuid4())
+    archived_at = datetime.now(ZoneInfo("UTC")).isoformat()
+
+    archive_rows = []
+    for record in records:
+        # Remove dashboard-only values; only actual database columns are copied.
+        archive_record = {
+            key: value
+            for key, value in record.items()
+            if not key.startswith("_")
+        }
+        archive_record["archive_batch_id"] = archive_batch_id
+        archive_record["archived_at"] = archived_at
+        archive_rows.append(archive_record)
+
+    # Insert in manageable batches. If any batch fails, do not delete active data.
+    batch_size = 200
+    inserted_count = 0
+
+    for start in range(0, len(archive_rows), batch_size):
+        batch = archive_rows[start:start + batch_size]
+        response = (
+            client.table("complaints_archive")
+            .insert(batch)
+            .execute()
+        )
+        if response.data is not None:
+            inserted_count += len(response.data)
+        else:
+            # Supabase clients can return no representation; a successful
+            # execute() still means the insert request completed.
+            inserted_count += len(batch)
+
+    if inserted_count != len(records):
+        raise RuntimeError(
+            f"تمت أرشفة {inserted_count} من أصل {len(records)} شكوى. "
+            "لم يتم حذف السجلات من الجدول الحالي."
+        )
+
+    # Delete only after all archive insert requests have completed successfully.
+    delete_response = (
+        client.table("complaints")
+        .delete()
+        .neq("id", -1)
+        .execute()
+    )
+
+    deleted_count = len(delete_response.data or [])
+    # Some Supabase configurations do not return deleted rows.
+    # Verify that the active table is empty before reporting success.
+    remaining = (
+        client.table("complaints")
+        .select("id")
+        .limit(1)
+        .execute()
+    ).data or []
+
+    if remaining:
+        raise RuntimeError(
+            "تم نسخ الشكاوى إلى الأرشيف، لكن بقيت سجلات في الجدول الحالي. "
+            "تحققي من صلاحيات الحذف في Supabase."
+        )
+
+    return len(records)
+
+
+# =====================================================
 # 12. DATE FORMAT
 # =====================================================
 
@@ -827,6 +914,58 @@ def dashboard(client):
     if st.sidebar.button("تحديث البيانات", use_container_width=True):
         st.session_state["auto_attempted_ids"] = set()
         st.rerun()
+
+    st.sidebar.divider()
+    st.sidebar.markdown("### إدارة بداية شهر جديد")
+    st.sidebar.caption(
+        "تُنقل الشكاوى الحالية إلى الأرشيف قبل إفراغ جدول الشكاوى."
+    )
+
+    if st.sidebar.button(
+        "أرشفة الشكاوى وبدء شهر جديد",
+        use_container_width=True,
+        type="primary",
+        key="open_archive_confirmation"
+    ):
+        st.session_state["confirm_archive_month"] = True
+
+    if st.session_state.get("confirm_archive_month"):
+        st.sidebar.warning(
+            "سيتم نقل جميع الشكاوى الحالية إلى complaints_archive، "
+            "ثم إفراغ جدول complaints. لا يمكن التراجع تلقائيًا."
+        )
+        confirm_col, cancel_col = st.sidebar.columns(2)
+
+        with confirm_col:
+            if st.button(
+                "تأكيد الأرشفة",
+                key="confirm_archive_now",
+                use_container_width=True
+            ):
+                try:
+                    with st.spinner("جاري حفظ الشكاوى في الأرشيف..."):
+                        archived_total = archive_all_complaints(client)
+
+                    st.session_state["confirm_archive_month"] = False
+                    st.session_state["auto_attempted_ids"] = set()
+                    st.success(
+                        f"تمت أرشفة {archived_total} شكوى بنجاح. "
+                        "أصبح جدول الشكاوى جاهزًا للشهر الجديد."
+                    )
+                    st.rerun()
+
+                except Exception as error:
+                    st.error("تعذرت أرشفة الشكاوى. لم يتم بدء شهر جديد.")
+                    st.caption(str(error))
+
+        with cancel_col:
+            if st.button(
+                "إلغاء",
+                key="cancel_archive_now",
+                use_container_width=True
+            ):
+                st.session_state["confirm_archive_month"] = False
+                st.rerun()
 
     # LOAD DATA
     try:
@@ -1033,11 +1172,77 @@ def dashboard(client):
                 )
             })
 
-        st.dataframe(
-            pd.DataFrame(table_data),
+        # Editable table: the manager writes the assigned employee
+        # directly in the same row as the complaint.
+        table_df = pd.DataFrame(
+            table_data,
+            index=[item.get("id") for item in filtered]
+        )
+        table_df.index.name = "_database_id"
+
+        editable_table = st.data_editor(
+            table_df,
             use_container_width=True,
             hide_index=True,
-            height=500
+            height=500,
+            key="complaints_inline_editor",
+            disabled=[
+                column for column in table_df.columns
+                if column != "الموظف المسؤول"
+            ],
+            column_config={
+                "الموظف المسؤول": st.column_config.TextColumn(
+                    "الموظف المسؤول",
+                    help="اكتبي اسم الموظف المسؤول مباشرة في صف الشكوى.",
+                    max_chars=120
+                )
+            }
+        )
+
+        if st.button(
+            "حفظ أسماء الموظفين من الجدول",
+            key="save_inline_employees",
+            use_container_width=True
+        ):
+            try:
+                saved_count = 0
+                for row_id, row in editable_table.iterrows():
+                    employee_name = str(
+                        row.get("الموظف المسؤول") or ""
+                    ).strip()
+
+                    original = next(
+                        (
+                            item for item in filtered
+                            if str(item.get("id")) == str(row_id)
+                        ),
+                        None
+                    )
+
+                    old_employee = str(
+                        (original or {}).get("assigned_employee") or ""
+                    ).strip()
+
+                    if employee_name != old_employee:
+                        save_assigned_employee(
+                            client,
+                            row_id,
+                            employee_name
+                        )
+                        saved_count += 1
+
+                st.success(
+                    f"تم حفظ أسماء الموظفين بنجاح. عدد التعديلات: {saved_count}"
+                )
+                st.rerun()
+
+            except Exception as error:
+                st.error("تعذر حفظ التعديلات على أسماء الموظفين.")
+                st.caption(str(error))
+
+        st.caption(
+            "لتحديد الموظف: اضغطي على خلية «الموظف المسؤول» في صف الشكوى "
+            "واكتبي الاسم، ثم اضغطي زر حفظ أسماء الموظفين من الجدول."
         )
 
         st.markdown("### تفاصيل الشكوى")
@@ -1146,38 +1351,6 @@ def dashboard(client):
                 except Exception as error:
                     st.error("تعذر حفظ القسم. حاولي مرة أخرى.")
                     st.caption(str(error))
-
-        # ASSIGN EMPLOYEE
-        st.divider()
-        st.markdown("**تحديد الموظف المسؤول**")
-
-        current_employee = str(
-            complaint.get("assigned_employee") or ""
-        )
-
-        assigned_employee = st.text_input(
-            "اسم الموظف المسؤول عن متابعة الشكوى",
-            value=current_employee,
-            placeholder="اكتبي اسم الموظف هنا...",
-            key=f"assigned_employee_{database_id}"
-        )
-
-        if st.button(
-            "حفظ اسم الموظف",
-            key=f"save_employee_{database_id}",
-            use_container_width=True
-        ):
-            try:
-                save_assigned_employee(
-                    client,
-                    database_id,
-                    assigned_employee
-                )
-                st.success("تم حفظ اسم الموظف المسؤول بنجاح.")
-                st.rerun()
-            except Exception as error:
-                st.error("تعذر حفظ اسم الموظف.")
-                st.caption(str(error))
 
         # COMPLAINT TEXT
         st.divider()
