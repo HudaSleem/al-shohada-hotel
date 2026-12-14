@@ -2047,7 +2047,7 @@ def dashboard(client):
         font-weight:600;
         margin-top:10px;
     ">
-        ابدءد
+        
     </div>
 </div>
 """)
@@ -2060,7 +2060,7 @@ def dashboard(client):
 
         with archive_col2:
             if st.button(
-                "أرشفة الشكاوى وبدء شهر جديد",
+                "أبدء الارشفة ",
                 key="open_archive_confirmation_main",
                 use_container_width=True,
                 type="primary"
