@@ -615,7 +615,7 @@ def save_department_correction(client, complaint_id, selected_department):
     if not response.data:
         raise RuntimeError(
             "لم يتم تأكيد حفظ التعديل من قاعدة البيانات. "
-            "تحققي من صلاحيات المدير على جدول complaints."
+            "تحقق من صلاحيات المدير على جدول complaints."
         )
     return True
 
@@ -635,7 +635,7 @@ def save_assigned_employee(client, complaint_id, employee_name):
     if not response.data:
         raise RuntimeError(
             "لم يتم تأكيد حفظ اسم الموظف. "
-            "تأكدي من إضافة عمود assigned_employee في Supabase."
+            "تأكد من إضافة عمود assigned_employee في Supabase."
         )
     return True
 
@@ -720,7 +720,7 @@ def archive_all_complaints(client):
     if remaining:
         raise RuntimeError(
             "تم نسخ الشكاوى إلى الأرشيف، لكن بقيت سجلات في الجدول الحالي. "
-            "تحققي من صلاحيات الحذف في Supabase."
+            "تحقق من صلاحيات الحذف في Supabase."
         )
 
     return len(records)
@@ -930,8 +930,7 @@ def dashboard(client):
 
     with archive_note_col:
         st.caption(
-            "انقلي شكاوى الفترة الحالية إلى الأرشيف وابدئي بسجل فارغ "
-            "مع الاحتفاظ بالسجلات السابقة."
+         
         )
 
     if st.session_state.get("confirm_archive_month"):
@@ -1204,14 +1203,14 @@ def dashboard(client):
             column_config={
                 "الموظف المسؤول": st.column_config.TextColumn(
                     "الموظف المسؤول",
-                    help="اكتبي اسم الموظف المسؤول مباشرة في صف الشكوى.",
+                    help="كتابة اسم الموظف المسؤول .",
                     max_chars=120
                 )
             }
         )
 
         if st.button(
-            "حفظ أسماء الموظفين من الجدول",
+            "حفظ ",
             key="save_inline_employees",
             use_container_width=True
         ):
@@ -1243,18 +1242,13 @@ def dashboard(client):
                         saved_count += 1
 
                 st.success(
-                    f"تم حفظ أسماء الموظفين بنجاح. عدد التعديلات: {saved_count}"
+                    f"تم الحفظ بنجاح. عدد التعديلات: {saved_count}"
                 )
                 st.rerun()
 
             except Exception as error:
-                st.error("تعذر حفظ التعديلات على أسماء الموظفين.")
+                st.error("تعذر حفظ التعديلات.")
                 st.caption(str(error))
-
-        st.caption(
-            "لتحديد الموظف: اضغطي على خلية «الموظف المسؤول» في صف الشكوى "
-            "واكتبي الاسم، ثم اضغطي زر حفظ أسماء الموظفين من الجدول."
-        )
 
         st.markdown("### تفاصيل الشكوى")
 
@@ -1360,7 +1354,7 @@ def dashboard(client):
                     st.success("تم حفظ القسم بنجاح.")
                     st.rerun()
                 except Exception as error:
-                    st.error("تعذر حفظ القسم. حاولي مرة أخرى.")
+                    st.error("تعذر حفظ القسم. المحاولة مرة أخرى.")
                     st.caption(str(error))
 
         # COMPLAINT TEXT
@@ -1391,7 +1385,7 @@ def dashboard(client):
             else:
                 st.error(
                     "تعذر تحميل الصورة من التخزين. "
-                    "تحققي من مسار الصورة وصلاحيات Storage."
+         
                 )
                 st.caption(
                     f"Image path: {clean_image_path(image_path)}"
