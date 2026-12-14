@@ -1902,54 +1902,6 @@ def dashboard(client):
             )
         )
 
-        # =================================================
-        # MANAGER NOTES IN DETAILS
-        # =================================================
-
-        st.divider()
-
-        st.write("**ملاحظات المدير:**")
-
-        current_notes = str(
-            complaint.get("manager_notes") or ""
-        )
-
-        edited_notes = st.text_area(
-            "كتابة أو تعديل ملاحظات المدير",
-            value=current_notes,
-            max_chars=1000,
-            height=120,
-            key=f"details_manager_notes_{database_id}",
-            placeholder="اكتبي ملاحظاتك حول هذه الشكوى..."
-        )
-
-        if st.button(
-            "حفظ ملاحظات المدير",
-            key=f"save_details_notes_{database_id}",
-            use_container_width=True
-        ):
-
-            try:
-
-                save_manager_notes(
-                    client,
-                    database_id,
-                    edited_notes
-                )
-
-                st.success(
-                    "تم حفظ ملاحظات المدير بنجاح."
-                )
-
-                st.rerun()
-
-            except Exception as error:
-
-                st.error(
-                    "تعذر حفظ ملاحظات المدير."
-                )
-
-                st.caption(str(error))
 
         # =================================================
         # IMAGE ATTACHMENT
