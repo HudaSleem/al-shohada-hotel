@@ -915,7 +915,7 @@ def dashboard(client):
 
     third, fourth = st.columns(2)
     with third:
-        st.metric("القسم الأكثر استقبالًا", top_name)
+        st.metric("القسم الأكثر تكرارًا للشكاوي", top_name)
     with fourth:
         st.metric("النسبة المئوية", f"{top_percentage:.1f}%")
 
@@ -1065,7 +1065,7 @@ def dashboard(client):
                 ),
                 "ملاحظات المدير": st.column_config.TextColumn(
                     "ملاحظات المدير",
-                    help="اكتبي ملاحظاتك حول الشكوى",
+                    help="اكتب ملاحظاتك حول الشكوى",
                     max_chars=1000,
                     width="large"
                 ),
@@ -1074,11 +1074,6 @@ def dashboard(client):
                     width="large"
                 )
             }
-        )
-
-        st.caption(
-            "يمكنك تعديل الموظف المسؤول وملاحظات المدير مباشرة داخل الجدول، "
-            "ثم الضغط على حفظ التعديلات."
         )
 
         if st.button(
