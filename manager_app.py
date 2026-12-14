@@ -915,7 +915,7 @@ def dashboard(client):
 
     third, fourth = st.columns(2)
     with third:
-        st.metric("القسم الأكثر استقبالًا", top_name)
+        st.metric("القسم الأكثر تكرارًا للشكاوي", top_name)
     with fourth:
         st.metric("النسبة المئوية", f"{top_percentage:.1f}%")
 
