@@ -188,6 +188,17 @@ hr { border-color: #B8D0E2 !important; }
 [data-testid="stSidebar"] { text-align: right !important; }
 [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] { text-align: right !important; }
 
+/* Center the statistics table headings as well as its cell values */
+[data-testid="stDataFrame"] th,
+[data-testid="stDataFrame"] [role="columnheader"],
+[data-testid="stDataFrame"] [role="gridcell"] {
+    text-align: center !important;
+    justify-content: center !important;
+}
+[data-testid="stDataFrame"] [role="columnheader"] * {
+    text-align: center !important;
+}
+
 @keyframes fadeInUp {
     from { opacity: 0; transform: translateY(16px); }
     to { opacity: 1; transform: translateY(0); }
