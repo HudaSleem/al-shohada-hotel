@@ -1947,95 +1947,105 @@ def dashboard(client):
     else:
 
         st.info("لا توجد شكاوى.")
-
-    # =================================================
-    # START A NEW MONTH / ARCHIVE
+# =================================================
+    # ARCHIVE / START A NEW MONTH
     # =================================================
 
     st.divider()
 
     with st.container(border=True):
 
-        archive_button_col, archive_text_col, archive_icon_col = (
-            st.columns(
-                [1.5, 2.5, 0.7],
-                vertical_alignment="center"
-            )
+        st.markdown(
+            """
+            <div style="
+                text-align:center;
+                padding:15px 10px 8px 10px;
+            ">
+                <div style="
+                    color:#18324B;
+                    font-size:23px;
+                    font-weight:800;
+                ">
+                    أرشفة الشكاوى
+                </div>
+
+                <div style="
+                    color:#B18B52;
+                    font-size:14px;
+                    font-weight:600;
+                    margin-top:8px;
+                ">
+                    حفظ سجلات الشهر الحالي والاستعداد لشهر جديد
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True
         )
 
-        with archive_button_col:
+        st.write("")
 
+        archive_col1, archive_col2, archive_col3 = st.columns(
+            [1, 2, 1]
+        )
+
+        with archive_col2:
             if st.button(
-                "بدء شهر جديد",
+                "أرشفة الشكاوى وبدء شهر جديد",
+                key="open_archive_confirmation_main",
                 use_container_width=True,
-                type="primary",
-                key="open_archive_confirmation_main"
+                type="primary"
             ):
+                st.session_state["confirm_archive_month"] = True
+                st.rerun()
 
-                st.session_state[
-                    "confirm_archive_month"
-                ] = True
+        if st.session_state.get("confirm_archive_month", False):
 
-        with archive_text_col:
+            st.divider()
 
-            st.markdown(
-                "### أرشفة الشكاوى وبدء شهر جديد"
+            st.warning(
+                "هل أنت متأكدة من أرشفة جميع الشكاوى الحالية؟ "
+                "سيتم نقلها إلى جدول الأرشيف وإفراغ جدول الشكاوى "
+                "ليكون جاهزًا للشهر الجديد."
             )
 
             confirm_col, cancel_col = st.columns(2)
 
             with confirm_col:
-
                 if st.button(
-                    "تأكيد الأرشفة وبدء شهر جديد",
+                    "تأكيد الأرشفة",
                     key="confirm_archive_now_main",
-                    use_container_width=True
+                    use_container_width=True,
+                    type="primary"
                 ):
-
                     try:
-
-                        with st.spinner(
-                            "جاري حفظ الشكاوى في الأرشيف..."
-                        ):
+                        with st.spinner("جاري أرشفة الشكاوى..."):
 
                             archived_total = archive_all_complaints(
                                 client
                             )
 
-                        st.session_state[
-                            "confirm_archive_month"
-                        ] = False
+                        st.session_state["confirm_archive_month"] = False
 
                         st.success(
-                            f"تمت أرشفة {archived_total} شكوى بنجاح. "
-                            "أصبح جدول الشكاوى جاهزًا للشهر الجديد."
+                            f"تمت أرشفة {archived_total} شكوى بنجاح."
                         )
 
                         st.rerun()
 
                     except Exception as error:
-
                         st.error(
-                            "تعذرت أرشفة الشكاوى. "
-                            "لم يتم بدء شهر جديد."
+                            "تعذرت أرشفة الشكاوى."
                         )
-
                         st.caption(str(error))
 
             with cancel_col:
-
                 if st.button(
                     "إلغاء",
                     key="cancel_archive_now_main",
                     use_container_width=True
                 ):
-
-                    st.session_state[
-                        "confirm_archive_month"
-                    ] = False
-
+                    st.session_state["confirm_archive_month"] = False
                     st.rerun()
-
     # =================================================
     # EXCEL EXPORT
     # =================================================
