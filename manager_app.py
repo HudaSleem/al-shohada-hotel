@@ -1,7 +1,6 @@
 import streamlit as st
 import pandas as pd
 import base64
-import uuid
 import html as html_lib
 
 from pathlib import Path
@@ -489,36 +488,39 @@ def save_manager_notes(client, complaint_id, notes):
 
 
 # =====================================================
-# 11. ARCHIVE OLD MONTH / START NEW MONTH
+# 11. DELETE ALL CURRENT COMPLAINTS
 # =====================================================
-def archive_all_complaints(client):
-    source_response = client.table("complaints").select("*").order("id", desc=True).execute()
-    records = source_response.data or []
-    if not records:
+def delete_all_complaints(client):
+    """Delete all rows from the current complaints table after confirmation."""
+    current_records = (
+        client.table("complaints")
+        .select("id")
+        .order("id", desc=True)
+        .execute()
+    ).data or []
+
+    if not current_records:
         return 0
-    archive_batch_id = str(uuid.uuid4())
-    archived_at = datetime.now(ZoneInfo("UTC")).isoformat()
-    archive_rows = []
-    for record in records:
-        archive_record = {key: value for key, value in record.items() if not key.startswith("_")}
-        archive_record["archive_batch_id"] = archive_batch_id
-        archive_record["archived_at"] = archived_at
-        archive_rows.append(archive_record)
-    batch_size = 200
-    inserted_count = 0
-    for start in range(0, len(archive_rows), batch_size):
-        batch = archive_rows[start:start + batch_size]
-        response = client.table("complaints_archive").insert(batch).execute()
-        if response.data is None or len(response.data) != len(batch):
-            raise RuntimeError("لم يتم التأكد من حفظ جميع السجلات في الأرشيف. لم يتم حذف الشكاوي من الجدول الحالي.")
-        inserted_count += len(response.data)
-    if inserted_count != len(records):
-        raise RuntimeError(f"تمت أرشفة {inserted_count} من أصل {len(records)} شكوى. لم يتم حذف السجلات من الجدول الحالي.")
+
+    deleted_count = len(current_records)
+
+    # Keep the existing table-wide filter pattern. Supabase permissions and
+    # RLS policies must explicitly allow the authenticated manager to delete.
     client.table("complaints").delete().neq("id", -1).execute()
-    remaining = client.table("complaints").select("id").limit(1).execute().data or []
+
+    remaining = (
+        client.table("complaints")
+        .select("id")
+        .limit(1)
+        .execute()
+    ).data or []
+
     if remaining:
-        raise RuntimeError("تعذر إفراغ جدول الشكاوي بعد الأرشفة.")
-    return len(records)
+        raise RuntimeError(
+            "لم يتم حذف جميع الشكاوى. تحقق من صلاحيات DELETE وسياسات RLS في Supabase."
+        )
+
+    return deleted_count
 
 
 # =====================================================
@@ -814,35 +816,126 @@ def dashboard(client):
     else:
         st.info("لا توجد شكاوي تطابق خيارات البحث أو التصفية.")
 
-    # ARCHIVE - AFTER TABLE AND SAVE BUTTON
+    # DELETE CURRENT COMPLAINTS - OFFER EXCEL BACKUP FIRST
     st.divider()
     with st.container(border=True):
-        st.markdown('''<div style="text-align:center;padding:12px 10px 8px;">
-        <div style="color:#B18B52;font-size:14px;font-weight:600;margin-top:8px;">
-        نقل الشكاوي الحالية إلى الأرشيف وتجهيز الجدول للشهر الجديد</div></div>''', unsafe_allow_html=True)
-        archive_col1, archive_col2, archive_col3 = st.columns([1, 2, 1])
-        with archive_col2:
-            if st.button("أرشفة الشكاوي", key="open_archive_confirmation_main", use_container_width=True, type="primary", disabled=(total == 0)):
-                st.session_state["confirm_archive_month"] = True
+        st.markdown(
+            """
+            <div style="text-align:center;padding:12px 10px 8px;">
+                <div style="color:#18324B;font-size:20px;font-weight:800;">
+                    حذف جميع الشكاوى
+                </div>
+                <div style="color:#B18B52;font-size:14px;font-weight:600;margin-top:8px;">
+                    يمكن تحميل نسخة Excel من الشكاوى قبل حذفها نهائيًا من الجدول الحالي.
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+
+        delete_col1, delete_col2, delete_col3 = st.columns([1, 2, 1])
+        with delete_col2:
+            if st.button(
+                "حذف جميع الشكاوى",
+                key="open_delete_confirmation_main",
+                use_container_width=True,
+                type="primary",
+                disabled=(total == 0)
+            ):
+                st.session_state["confirm_delete_complaints"] = True
+                st.session_state["delete_backup_choice"] = None
                 st.rerun()
-        if st.session_state.get("confirm_archive_month", False):
-            st.warning("هل ترغب في أرشفة جميع الشكاوي الحالية؟ سيتم نقلها إلى جدول الأرشيف ثم إفراغ جدول الشكاوي ليكون جاهزًا للشهر الجديد.")
-            confirm_col, cancel_col = st.columns(2)
-            with confirm_col:
-                if st.button("تأكيد الأرشفة", key="confirm_archive_now_main", use_container_width=True, type="primary"):
-                    try:
-                        with st.spinner("جاري أرشفة الشكاوي..."):
-                            archived_total = archive_all_complaints(client)
-                        st.session_state["confirm_archive_month"] = False
-                        st.success(f"تمت أرشفة {archived_total} شكوى بنجاح.")
+
+        if st.session_state.get("confirm_delete_complaints", False):
+            st.warning(
+                f"هل ترغب في حذف جميع الشكاوى الحالية وعددها {total} شكوى؟ "
+                "يمكن تحميل ملف Excel للاحتفاظ بنسخة قبل الحذف. "
+                "الحذف نهائي من جدول الشكاوى الحالي."
+            )
+
+            if st.session_state.get("delete_backup_choice") is None:
+                choice_col1, choice_col2 = st.columns(2)
+                with choice_col1:
+                    if st.button(
+                        "نعم، أريد تحميل Excel",
+                        key="choose_delete_with_excel",
+                        use_container_width=True
+                    ):
+                        st.session_state["delete_backup_choice"] = "download"
                         st.rerun()
-                    except Exception as error:
-                        st.error("تعذرت أرشفة الشكاوي.")
-                        st.caption(str(error))
-            with cancel_col:
-                if st.button("إلغاء", key="cancel_archive_now_main", use_container_width=True):
-                    st.session_state["confirm_archive_month"] = False
-                    st.rerun()
+                with choice_col2:
+                    if st.button(
+                        "لا، متابعة بدون تحميل",
+                        key="choose_delete_without_excel",
+                        use_container_width=True
+                    ):
+                        st.session_state["delete_backup_choice"] = "skip"
+                        st.rerun()
+
+            elif st.session_state.get("delete_backup_choice") == "download":
+                try:
+                    backup_excel = create_excel_report(complaints)
+                    st.download_button(
+                        label="تحميل نسخة Excel قبل الحذف",
+                        data=backup_excel,
+                        file_name=f"Al_Shohada_Complaints_Backup_{datetime.now(SAUDI_TIMEZONE).strftime('%Y%m%d_%H%M')}.xlsx",
+                        mime=(
+                            "application/vnd.openxmlformats-officedocument."
+                            "spreadsheetml.sheet"
+                        ),
+                        key="download_complaints_backup_before_delete",
+                        use_container_width=True
+                    )
+                    st.info(
+                        "بعد تحميل الملف، اضغط على زر تأكيد الحذف. "
+                        "إذا لم يبدأ التنزيل، لا تتابع الحذف قبل حفظ نسخة من البيانات."
+                    )
+                except Exception as error:
+                    st.error("تعذر إنشاء نسخة Excel. لم يتم حذف أي شكوى.")
+                    st.caption(str(error))
+
+            elif st.session_state.get("delete_backup_choice") == "skip":
+                st.warning(
+                    "تم اختيار المتابعة دون تحميل نسخة Excel. "
+                    "تأكد من الرغبة في حذف جميع الشكاوى نهائيًا."
+                )
+
+            if st.session_state.get("delete_backup_choice") in ("download", "skip"):
+                final_col1, final_col2 = st.columns(2)
+                with final_col1:
+                    if st.button(
+                        "تأكيد حذف جميع الشكاوى",
+                        key="confirm_delete_all_complaints_now",
+                        use_container_width=True,
+                        type="primary"
+                    ):
+                        try:
+                            with st.spinner("جاري حذف الشكاوى..."):
+                                deleted_total = delete_all_complaints(client)
+
+                            st.session_state["confirm_delete_complaints"] = False
+                            st.session_state["delete_backup_choice"] = None
+                            st.success(
+                                f"تم حذف {deleted_total} شكوى بنجاح. "
+                                "أصبح جدول الشكاوى جاهزًا لاستقبال الشكاوى الجديدة."
+                            )
+                            st.rerun()
+                        except Exception as error:
+                            st.error(
+                                "تعذر حذف الشكاوى. لم يتم تأكيد إفراغ الجدول. "
+                                "تحقق من صلاحيات DELETE وسياسات RLS في Supabase."
+                            )
+                            st.caption(str(error))
+
+                with final_col2:
+                    if st.button(
+                        "إلغاء",
+                        key="cancel_delete_all_complaints",
+                        use_container_width=True
+                    ):
+                        st.session_state["confirm_delete_complaints"] = False
+                        st.session_state["delete_backup_choice"] = None
+                        st.rerun()
 
     # COMPLAINT DETAILS + DEPARTMENT CORRECTION
     if filtered:
