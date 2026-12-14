@@ -671,24 +671,38 @@ def dashboard(client):
             percentage = count / classified_total * 100 if classified_total else 0
             stats_data.append({"القسم": department_arabic(department), "عدد الشكاوي": count, "النسبة": f"{percentage:.1f}%"})
         stats_df = pd.DataFrame(stats_data)
+
+        # Apply alignment directly to the Pandas Styler so both column
+        # headings and cell values are centered in Streamlit's table.
+        stats_styler = (
+            stats_df.style
+            .set_properties(**{
+                "text-align": "center",
+                "vertical-align": "middle"
+            })
+            .set_table_styles([
+                {
+                    "selector": "th.col_heading",
+                    "props": [
+                        ("text-align", "center !important"),
+                        ("vertical-align", "middle"),
+                        ("font-weight", "700")
+                    ]
+                },
+                {
+                    "selector": "td",
+                    "props": [
+                        ("text-align", "center !important"),
+                        ("vertical-align", "middle")
+                    ]
+                }
+            ])
+        )
+
         st.dataframe(
-            stats_df,
+            stats_styler,
             use_container_width=True,
-            hide_index=True,
-            column_config={
-                "القسم": st.column_config.TextColumn(
-                    "القسم",
-                    alignment="center"
-                ),
-                "عدد الشكاوي": st.column_config.NumberColumn(
-                    "عدد الشكاوي",
-                    alignment="center"
-                ),
-                "النسبة": st.column_config.TextColumn(
-                    "النسبة",
-                    alignment="center"
-                )
-            }
+            hide_index=True
         )
     else:
         st.info("لا توجد شكاوي مصنفة حتى الآن.")
