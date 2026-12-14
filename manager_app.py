@@ -915,31 +915,38 @@ def dashboard(client):
         st.session_state["auto_attempted_ids"] = set()
         st.rerun()
 
-    st.sidebar.divider()
-    st.sidebar.markdown("### إدارة بداية شهر جديد")
-    st.sidebar.caption(
-        "تُنقل الشكاوى الحالية إلى الأرشيف قبل إفراغ جدول الشكاوى."
-    )
+    # START A NEW MONTH - visible in the main dashboard, not hidden in sidebar
+    st.divider()
+    archive_col, archive_note_col = st.columns([1, 2])
 
-    if st.sidebar.button(
-        "أرشفة الشكاوى وبدء شهر جديد",
-        use_container_width=True,
-        type="primary",
-        key="open_archive_confirmation"
-    ):
-        st.session_state["confirm_archive_month"] = True
+    with archive_col:
+        if st.button(
+            "🗃️ أرشفة الشكاوى وبدء شهر جديد",
+            use_container_width=True,
+            type="primary",
+            key="open_archive_confirmation_main"
+        ):
+            st.session_state["confirm_archive_month"] = True
+
+    with archive_note_col:
+        st.caption(
+            "انقلي شكاوى الفترة الحالية إلى الأرشيف وابدئي بسجل فارغ "
+            "مع الاحتفاظ بالسجلات السابقة."
+        )
 
     if st.session_state.get("confirm_archive_month"):
-        st.sidebar.warning(
-            "سيتم نقل جميع الشكاوى الحالية إلى complaints_archive، "
-            "ثم إفراغ جدول complaints. لا يمكن التراجع تلقائيًا."
+        st.warning(
+            "تأكيد مهم: سيتم نسخ جميع الشكاوى الحالية إلى جدول "
+            "complaints_archive، ثم إفراغ جدول complaints. "
+            "لا تكملي قبل التأكد من أن الأرشيف مُجهّز في Supabase."
         )
-        confirm_col, cancel_col = st.sidebar.columns(2)
+
+        confirm_col, cancel_col, _ = st.columns([1, 1, 3])
 
         with confirm_col:
             if st.button(
-                "تأكيد الأرشفة",
-                key="confirm_archive_now",
+                "تأكيد الأرشفة وبدء شهر جديد",
+                key="confirm_archive_now_main",
                 use_container_width=True
             ):
                 try:
@@ -955,17 +962,21 @@ def dashboard(client):
                     st.rerun()
 
                 except Exception as error:
-                    st.error("تعذرت أرشفة الشكاوى. لم يتم بدء شهر جديد.")
+                    st.error(
+                        "تعذرت أرشفة الشكاوى. لم يتم بدء شهر جديد."
+                    )
                     st.caption(str(error))
 
         with cancel_col:
             if st.button(
                 "إلغاء",
-                key="cancel_archive_now",
+                key="cancel_archive_now_main",
                 use_container_width=True
             ):
                 st.session_state["confirm_archive_month"] = False
                 st.rerun()
+
+    st.divider()
 
     # LOAD DATA
     try:
