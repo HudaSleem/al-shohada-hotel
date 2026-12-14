@@ -642,7 +642,7 @@ def archive_all_complaints(client):
         if response.data is None or len(response.data) != len(batch):
             raise RuntimeError(
                 "لم يتم التأكد من حفظ جميع السجلات في الأرشيف. "
-                "لم يتم حذف الشكاوى من الجدول الحالي."
+                "لم يتم حذف الشكاوي من الجدول الحالي."
             )
 
         inserted_count += len(response.data)
@@ -668,7 +668,7 @@ def archive_all_complaints(client):
     ).data or []
 
     if remaining:
-        raise RuntimeError("تعذر إفراغ جدول الشكاوى بعد الأرشفة.")
+        raise RuntimeError("تعذر إفراغ جدول الشكاوي بعد الأرشفة.")
 
     return len(records)
 
@@ -775,8 +775,8 @@ def create_excel_report(complaints):
     buffer = BytesIO()
 
     with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
-        df.to_excel(writer, index=False, sheet_name="الشكاوى")
-        ws = writer.sheets["الشكاوى"]
+        df.to_excel(writer, index=False, sheet_name="الشكاوي")
+        ws = writer.sheets["الشكاوي"]
 
         white = "FFFFFF"
         navy = "18324B"
@@ -867,13 +867,13 @@ def dashboard(client):
     try:
         complaints = assign_display_numbers(load_complaints(client))
     except Exception as error:
-        st.error("تعذر تحميل الشكاوى من Supabase.")
+        st.error("تعذر تحميل الشكاوي من Supabase.")
         st.caption(str(error))
         st.stop()
 
     # OVERVIEW
     st.markdown(
-        '<div class="section-heading">نظرة عامة على الشكاوى</div>',
+        '<div class="section-heading">نظرة عامة على الشكاوي</div>',
         unsafe_allow_html=True
     )
 
@@ -909,13 +909,13 @@ def dashboard(client):
 
     first, second = st.columns(2)
     with first:
-        st.metric("إجمالي الشكاوى", total)
+        st.metric("إجمالي الشكاوي", total)
     with second:
         st.metric("بانتظار تحديد القسم", pending_count)
 
     third, fourth = st.columns(2)
     with third:
-        st.metric("القسم الأكثر تكرارًا للشكاوي", top_name)
+        st.metric("القسم الأكثر استقبالًا", top_name)
     with fourth:
         st.metric("النسبة المئوية", f"{top_percentage:.1f}%")
 
@@ -936,7 +936,7 @@ def dashboard(client):
             percentage = (count / classified_total * 100) if classified_total else 0
             stats_data.append({
                 "القسم": department_arabic(department),
-                "عدد الشكاوى": count,
+                "عدد الشكاوي": count,
                 "النسبة": f"{percentage:.1f}%"
             })
 
@@ -946,13 +946,13 @@ def dashboard(client):
             hide_index=True
         )
     else:
-        st.info("لا توجد شكاوى مصنفة حتى الآن.")
+        st.info("لا توجد شكاوي مصنفة حتى الآن.")
 
     st.divider()
 
     # COMPLAINT RECORDS
     st.markdown(
-        '<div class="section-heading">سجل الشكاوى</div>',
+        '<div class="section-heading">سجل الشكاوي</div>',
         unsafe_allow_html=True
     )
 
@@ -1133,7 +1133,7 @@ def dashboard(client):
                 st.caption(str(error))
 
     else:
-        st.info("لا توجد شكاوى تطابق خيارات البحث أو التصفية.")
+        st.info("لا توجد شكاوي تطابق خيارات البحث أو التصفية.")
 
     # =================================================
     # ARCHIVE - DIRECTLY AFTER TABLE AND SAVE BUTTON
@@ -1146,10 +1146,10 @@ def dashboard(client):
             """
             <div style="text-align:center; padding:12px 10px 8px;">
                 <div style="color:#18324B; font-size:23px; font-weight:800;">
-                    أرشفة الشكاوى
+                    أرشفة الشكاوي
                 </div>
                 <div style="color:#B18B52; font-size:14px; font-weight:600; margin-top:8px;">
-                    نقل الشكاوى الحالية إلى الأرشيف وتجهيز الجدول للشهر الجديد
+                    نقل الشكاوي الحالية إلى الأرشيف وتجهيز الجدول للشهر الجديد
                 </div>
             </div>
             """,
@@ -1160,7 +1160,7 @@ def dashboard(client):
 
         with archive_col2:
             if st.button(
-                "أرشفة الشكاوى",
+                "أرشفة الشكاوي",
                 key="open_archive_confirmation_main",
                 use_container_width=True,
                 type="primary",
@@ -1171,8 +1171,8 @@ def dashboard(client):
 
         if st.session_state.get("confirm_archive_month", False):
             st.warning(
-                "هل أنت متأكدة من أرشفة جميع الشكاوى الحالية؟ "
-                "سيتم نقلها إلى جدول الأرشيف ثم إفراغ جدول الشكاوى "
+                "هل أنت متأكدة من أرشفة جميع الشكاوي الحالية؟ "
+                "سيتم نقلها إلى جدول الأرشيف ثم إفراغ جدول الشكاوي "
                 "ليكون جاهزًا للشهر الجديد."
             )
 
@@ -1186,7 +1186,7 @@ def dashboard(client):
                     type="primary"
                 ):
                     try:
-                        with st.spinner("جاري أرشفة الشكاوى..."):
+                        with st.spinner("جاري أرشفة الشكاوي..."):
                             archived_total = archive_all_complaints(client)
 
                         st.session_state["confirm_archive_month"] = False
@@ -1194,7 +1194,7 @@ def dashboard(client):
                         st.rerun()
 
                     except Exception as error:
-                        st.error("تعذرت أرشفة الشكاوى.")
+                        st.error("تعذرت أرشفة الشكاوي.")
                         st.caption(str(error))
 
             with cancel_col:
