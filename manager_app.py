@@ -1148,7 +1148,7 @@ def dashboard(client):
             column_config={
                 "الموظف المسؤول": st.column_config.TextColumn(
                     "الموظف المسؤول",
-                    help="اكتبي اسم الموظف المسؤول مباشرة في صف الشكوى.",
+                    help="اكتب اسم الموظف المسؤول مباشرة في صف الشكوى.",
                     max_chars=120
                 )
             }
@@ -1187,18 +1187,14 @@ def dashboard(client):
                         saved_count += 1
 
                 st.success(
-                    f"تم حفظ أسماء الموظفين بنجاح. عدد التعديلات: {saved_count}"
+                    f"تم الحفظ بنجاح. عدد التعديلات: {saved_count}"
                 )
                 st.rerun()
 
             except Exception as error:
-                st.error("تعذر حفظ التعديلات على أسماء الموظفين.")
+                st.error("تعذر حفظ التعديلات .")
                 st.caption(str(error))
 
-        st.caption(
-            "لتحديد الموظف: اضغطي على خلية «الموظف المسؤول» في صف الشكوى "
-            "واكتبي الاسم، ثم اضغطي زر حفظ أسماء الموظفين من الجدول."
-        )
 
         st.markdown("### تفاصيل الشكوى")
 
@@ -1293,7 +1289,7 @@ def dashboard(client):
             use_container_width=True
         ):
             if selected_department_to_save == NEEDS_REVIEW:
-                st.warning("اختاري قسمًا من القائمة قبل الحفظ.")
+                st.warning("اختيار قسمًا من القائمة قبل الحفظ.")
             else:
                 try:
                     save_department_correction(
@@ -1335,7 +1331,7 @@ def dashboard(client):
             else:
                 st.error(
                     "تعذر تحميل الصورة من التخزين. "
-                    "تحققي من مسار الصورة وصلاحيات Storage."
+                    "تحقق من مسار الصورة وصلاحيات Storage."
                 )
                 st.caption(
                     f"Image path: {clean_image_path(image_path)}"
@@ -1364,24 +1360,7 @@ def dashboard(client):
 
         with archive_text_col:
             st.markdown("### أرشفة الشكاوى وبدء شهر جديد")
-            st.caption(
-                "انقلي شكاوى الفترة الحالية إلى الأرشيف، "
-                "ثم ابدئي سجلًا جديدًا مع الاحتفاظ بالسجلات السابقة."
-            )
-
-        with archive_icon_col:
-            st.markdown(
-                "<div style='font-size:42px;text-align:center;'>🗃️</div>",
-                unsafe_allow_html=True
-            )
-
-    if st.session_state.get("confirm_archive_month"):
-        with st.container(border=True):
-            st.warning(
-                "تأكيد مهم: سيتم نسخ جميع الشكاوى الحالية إلى جدول "
-                "complaints_archive، ثم إفراغ جدول complaints. "
-                "لا تكملي قبل التأكد من تجهيز الأرشيف في Supabase."
-            )
+    
 
             confirm_col, cancel_col = st.columns(2)
 
