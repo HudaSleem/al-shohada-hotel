@@ -922,80 +922,6 @@ def dashboard(client):
         st.session_state["auto_attempted_ids"] = set()
         st.rerun()
 
-    # START A NEW MONTH - compact archive card
-    with st.container(border=True):
-        archive_icon_col, archive_text_col, archive_button_col = st.columns(
-            [0.7, 2.5, 1.5],
-            vertical_alignment="center"
-        )
-
-        with archive_icon_col:
-            st.markdown(
-                "<div style='font-size:42px;text-align:center;'>🗃️</div>",
-                unsafe_allow_html=True
-            )
-
-        with archive_text_col:
-            st.markdown("### أرشفة الشكاوى وبدء شهر جديد")
-            st.caption(
-                "انقلي شكاوى الفترة الحالية إلى الأرشيف، "
-                "ثم ابدئي سجلًا جديدًا مع الاحتفاظ بالسجلات السابقة."
-            )
-
-        with archive_button_col:
-            if st.button(
-                "بدء شهر جديد",
-                use_container_width=True,
-                type="primary",
-                key="open_archive_confirmation_main"
-            ):
-                st.session_state["confirm_archive_month"] = True
-
-    if st.session_state.get("confirm_archive_month"):
-        with st.container(border=True):
-            st.warning(
-                "تأكيد مهم: سيتم نسخ جميع الشكاوى الحالية إلى جدول "
-                "complaints_archive، ثم إفراغ جدول complaints. "
-                "لا تكملي قبل التأكد من تجهيز الأرشيف في Supabase."
-            )
-
-            confirm_col, cancel_col = st.columns(2)
-
-            with confirm_col:
-                if st.button(
-                    "تأكيد الأرشفة وبدء شهر جديد",
-                    key="confirm_archive_now_main",
-                    use_container_width=True
-                ):
-                    try:
-                        with st.spinner("جاري حفظ الشكاوى في الأرشيف..."):
-                            archived_total = archive_all_complaints(client)
-
-                        st.session_state["confirm_archive_month"] = False
-                        st.session_state["auto_attempted_ids"] = set()
-                        st.success(
-                            f"تمت أرشفة {archived_total} شكوى بنجاح. "
-                            "أصبح جدول الشكاوى جاهزًا للشهر الجديد."
-                        )
-                        st.rerun()
-
-                    except Exception as error:
-                        st.error(
-                            "تعذرت أرشفة الشكاوى. لم يتم بدء شهر جديد."
-                        )
-                        st.caption(str(error))
-
-            with cancel_col:
-                if st.button(
-                    "إلغاء",
-                    key="cancel_archive_now_main",
-                    use_container_width=True
-                ):
-                    st.session_state["confirm_archive_month"] = False
-                    st.rerun()
-
-    st.divider()
-
     # LOAD DATA
     try:
         complaints = assign_display_numbers(load_complaints(client))
@@ -1408,8 +1334,8 @@ def dashboard(client):
                 )
             else:
                 st.error(
-                    "تعذر تحميل الصورة. "
-                  
+                    "تعذر تحميل الصورة من التخزين. "
+                    "تحققي من مسار الصورة وصلاحيات Storage."
                 )
                 st.caption(
                     f"Image path: {clean_image_path(image_path)}"
@@ -1419,6 +1345,81 @@ def dashboard(client):
 
     else:
         st.info("لا توجد شكاوى.")
+
+    # START A NEW MONTH - button on the LEFT side of the card
+    with st.container(border=True):
+        archive_button_col, archive_text_col, archive_icon_col = st.columns(
+            [1.5, 2.5, 0.7],
+            vertical_alignment="center"
+        )
+
+        with archive_button_col:
+            if st.button(
+                "بدء شهر جديد",
+                use_container_width=True,
+                type="primary",
+                key="open_archive_confirmation_main"
+            ):
+                st.session_state["confirm_archive_month"] = True
+
+        with archive_text_col:
+            st.markdown("### أرشفة الشكاوى وبدء شهر جديد")
+            st.caption(
+                "انقلي شكاوى الفترة الحالية إلى الأرشيف، "
+                "ثم ابدئي سجلًا جديدًا مع الاحتفاظ بالسجلات السابقة."
+            )
+
+        with archive_icon_col:
+            st.markdown(
+                "<div style='font-size:42px;text-align:center;'>🗃️</div>",
+                unsafe_allow_html=True
+            )
+
+    if st.session_state.get("confirm_archive_month"):
+        with st.container(border=True):
+            st.warning(
+                "تأكيد مهم: سيتم نسخ جميع الشكاوى الحالية إلى جدول "
+                "complaints_archive، ثم إفراغ جدول complaints. "
+                "لا تكملي قبل التأكد من تجهيز الأرشيف في Supabase."
+            )
+
+            confirm_col, cancel_col = st.columns(2)
+
+            with confirm_col:
+                if st.button(
+                    "تأكيد الأرشفة وبدء شهر جديد",
+                    key="confirm_archive_now_main",
+                    use_container_width=True
+                ):
+                    try:
+                        with st.spinner("جاري حفظ الشكاوى في الأرشيف..."):
+                            archived_total = archive_all_complaints(client)
+
+                        st.session_state["confirm_archive_month"] = False
+                        st.session_state["auto_attempted_ids"] = set()
+                        st.success(
+                            f"تمت أرشفة {archived_total} شكوى بنجاح. "
+                            "أصبح جدول الشكاوى جاهزًا للشهر الجديد."
+                        )
+                        st.rerun()
+
+                    except Exception as error:
+                        st.error(
+                            "تعذرت أرشفة الشكاوى. لم يتم بدء شهر جديد."
+                        )
+                        st.caption(str(error))
+
+            with cancel_col:
+                if st.button(
+                    "إلغاء",
+                    key="cancel_archive_now_main",
+                    use_container_width=True
+                ):
+                    st.session_state["confirm_archive_month"] = False
+                    st.rerun()
+
+    st.divider()
+
 
     # EXCEL EXPORT
     st.divider()
