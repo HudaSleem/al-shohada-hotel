@@ -1141,7 +1141,6 @@ def dashboard(client):
             """
             <div style="text-align:center; padding:12px 10px 8px;">
                 <div style="color:#18324B; font-size:23px; font-weight:800;">
-                    أرشفة الشكاوي
                 </div>
                 <div style="color:#B18B52; font-size:14px; font-weight:600; margin-top:8px;">
                     نقل الشكاوي الحالية إلى الأرشيف وتجهيز الجدول للشهر الجديد
