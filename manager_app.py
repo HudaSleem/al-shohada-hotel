@@ -421,7 +421,7 @@ def login_page():
         session = response.session
 
         if not session:
-            st.error("تعذر إنشاء جلسة المدير. تحققي من بيانات المدير في Secrets.")
+            st.error("تعذر إنشاء جلسة المدير. تحقق من بيانات المدير في Secrets.")
             st.stop()
 
         st.session_state["access_token"] = session.access_token
@@ -432,7 +432,7 @@ def login_page():
     except Exception as error:
         st.error(
             "تعذر الدخول التلقائي إلى لوحة المدير. "
-            "تحققي من MANAGER_EMAIL و MANAGER_PASSWORD."
+            "تحقق من MANAGER_EMAIL و MANAGER_PASSWORD."
         )
         st.caption(str(error))
         st.stop()
@@ -621,8 +621,8 @@ def save_department_correction(client, complaint_id, selected_department):
 
     if not response.data:
         raise RuntimeError(
-            "لم يتم تأكيد حفظ التعديل من قاعدة البيانات. "
-            "تحققي من صلاحيات المدير على جدول complaints."
+            ""
+            ""
         )
     return True
 
@@ -726,8 +726,8 @@ def archive_all_complaints(client):
 
     if remaining:
         raise RuntimeError(
-            "تم نسخ الشكاوى إلى الأرشيف، لكن بقيت سجلات في الجدول الحالي. "
-            "تحققي من صلاحيات الحذف في Supabase."
+            " "
+            ""
         )
 
     return len(records)
@@ -1148,14 +1148,14 @@ def dashboard(client):
             column_config={
                 "الموظف المسؤول": st.column_config.TextColumn(
                     "الموظف المسؤول",
-                    help="اكتب اسم الموظف المسؤول مباشرة في صف الشكوى.",
+                    help=" ",
                     max_chars=120
                 )
             }
         )
 
         if st.button(
-            "حفظ أسماء الموظفين من الجدول",
+            "حفظ",
             key="save_inline_employees",
             use_container_width=True
         ):
@@ -1300,7 +1300,7 @@ def dashboard(client):
                     st.success("تم حفظ القسم بنجاح.")
                     st.rerun()
                 except Exception as error:
-                    st.error("تعذر حفظ القسم. حاولي مرة أخرى.")
+                    st.error("تعذر حفظ القسم. المحاولة مرة أخرى.")
                     st.caption(str(error))
 
         # COMPLAINT TEXT
@@ -1330,8 +1330,7 @@ def dashboard(client):
                 )
             else:
                 st.error(
-                    "تعذر تحميل الصورة من التخزين. "
-                    "تحقق من مسار الصورة وصلاحيات Storage."
+                    "تعذر تحميل الصورة . "
                 )
                 st.caption(
                     f"Image path: {clean_image_path(image_path)}"
