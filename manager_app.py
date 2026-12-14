@@ -659,7 +659,26 @@ def dashboard(client):
         for department, count in sorted(classified_counts.items(), key=lambda item: item[1], reverse=True):
             percentage = count / classified_total * 100 if classified_total else 0
             stats_data.append({"القسم": department_arabic(department), "عدد الشكاوي": count, "النسبة": f"{percentage:.1f}%"})
-        st.dataframe(pd.DataFrame(stats_data), use_container_width=True, hide_index=True)
+        stats_df = pd.DataFrame(stats_data)
+        st.dataframe(
+            stats_df,
+            use_container_width=True,
+            hide_index=True,
+            column_config={
+                "القسم": st.column_config.TextColumn(
+                    "القسم",
+                    alignment="center"
+                ),
+                "عدد الشكاوي": st.column_config.NumberColumn(
+                    "عدد الشكاوي",
+                    alignment="center"
+                ),
+                "النسبة": st.column_config.TextColumn(
+                    "النسبة",
+                    alignment="center"
+                )
+            }
+        )
     else:
         st.info("لا توجد شكاوي مصنفة حتى الآن.")
 
