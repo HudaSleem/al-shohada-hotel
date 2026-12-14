@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 import base64
 import uuid
+import html as html_lib
 
 from pathlib import Path
 from io import BytesIO
@@ -693,34 +694,28 @@ def dashboard(client):
         for department, count in sorted(classified_counts.items(), key=lambda item: item[1], reverse=True):
             percentage = count / classified_total * 100 if classified_total else 0
             stats_data.append({"القسم": department_arabic(department), "عدد الشكاوي": count, "النسبة": f"{percentage:.1f}%"})
-        # A regular HTML table guarantees centered headers and cell values.
-        # Streamlit's dataframe grid may ignore CSS/Pandas Styler alignment.
-        table_rows_html = ""
-        for row in stats_data:
-            table_rows_html += f"""
-                <tr>
-                    <td>{row["القسم"]}</td>
-                    <td>{row["عدد الشكاوي"]}</td>
-                    <td>{row["النسبة"]}</td>
-                </tr>
-            """
+        # Render a compact HTML table. Keep the markup on one line so
+        # Markdown does not interpret the indentation as a code block.
+        table_rows_html = "".join(
+            "<tr>"
+            f"<td>{html_lib.escape(str(row['القسم']))}</td>"
+            f"<td>{html_lib.escape(str(row['عدد الشكاوي']))}</td>"
+            f"<td>{html_lib.escape(str(row['النسبة']))}</td>"
+            "</tr>"
+            for row in stats_data
+        )
 
-        stats_table_html = f"""
-        <div class="stats-table-wrap">
-            <table class="stats-table">
-                <thead>
-                    <tr>
-                        <th>القسم</th>
-                        <th>عدد الشكاوي</th>
-                        <th>النسبة</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {table_rows_html}
-                </tbody>
-            </table>
-        </div>
-        """
+        stats_table_html = (
+            '<div class="stats-table-wrap">'
+            '<table class="stats-table">'
+            '<thead><tr>'
+            '<th>القسم</th>'
+            '<th>عدد الشكاوي</th>'
+            '<th>النسبة</th>'
+            '</tr></thead>'
+            f'<tbody>{table_rows_html}</tbody>'
+            '</table></div>'
+        )
         st.markdown(stats_table_html, unsafe_allow_html=True)
     else:
         st.info("لا توجد شكاوي مصنفة حتى الآن.")
