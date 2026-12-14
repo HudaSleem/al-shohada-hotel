@@ -297,6 +297,95 @@ footer,
 .stDeployButton {
     display: none !important;
 }
+/* =====================================
+   FULL ARABIC RIGHT-TO-LEFT LAYOUT
+===================================== */
+
+html, body, .stApp,
+[data-testid="stAppViewContainer"],
+[data-testid="stMain"],
+[data-testid="stMainBlockContainer"],
+.block-container {
+    direction: rtl !important;
+    text-align: right !important;
+}
+
+/* All text */
+h1, h2, h3, h4, h5, h6,
+p, label, span, li,
+.stMarkdown, .stText,
+[data-testid="stCaptionContainer"] {
+    direction: rtl !important;
+    text-align: right !important;
+}
+
+/* Input fields */
+input, textarea,
+[data-baseweb="input"],
+[data-baseweb="textarea"] {
+    direction: rtl !important;
+    text-align: right !important;
+}
+
+/* Select boxes */
+[data-testid="stSelectbox"],
+[data-testid="stMultiSelect"] {
+    direction: rtl !important;
+    text-align: right !important;
+}
+
+[data-baseweb="select"] > div {
+    direction: rtl !important;
+    text-align: right !important;
+}
+
+/* Data tables */
+[data-testid="stDataFrame"],
+[data-testid="stDataEditor"] {
+    direction: rtl !important;
+    text-align: right !important;
+}
+
+/* Sidebar */
+[data-testid="stSidebar"] {
+    direction: rtl !important;
+    text-align: right !important;
+}
+
+[data-testid="stSidebar"] * {
+    text-align: right;
+}
+
+/* Expanders */
+[data-testid="stExpander"] {
+    direction: rtl !important;
+    text-align: right !important;
+}
+
+/* Metrics */
+[data-testid="stMetric"] {
+    direction: rtl !important;
+    text-align: right !important;
+}
+
+/* Buttons */
+.stButton,
+.stDownloadButton {
+    direction: rtl !important;
+}
+
+/* Alerts */
+[data-testid="stAlert"] {
+    direction: rtl !important;
+    text-align: right !important;
+}
+
+/* Keep English values readable */
+.hotel-title,
+.hotel-subtitle {
+    direction: ltr !important;
+    text-align: center !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
