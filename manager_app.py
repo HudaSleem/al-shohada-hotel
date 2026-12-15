@@ -403,6 +403,25 @@ def get_complaint_image(client, image_path):
         return None
 
 
+def get_complaint_image_url(client, image_path):
+    """Return a short-lived URL suitable for Streamlit's ImageColumn."""
+    if not image_path:
+        return ""
+    path = str(image_path).strip()
+    if path.startswith(("https://", "http://")):
+        return path
+    storage_path = clean_image_path(path)
+    if not storage_path:
+        return ""
+    try:
+        result = client.storage.from_(BUCKET_NAME).create_signed_url(storage_path, 3600)
+        if isinstance(result, dict):
+            return result.get("signedURL") or result.get("signedUrl") or ""
+        return getattr(result, "signed_url", "") or ""
+    except Exception:
+        return ""
+
+
 def image_thumbnail_bytes(image_data, size=(100, 100)):
     """Return a compact JPEG thumbnail as bytes."""
     try:
@@ -449,12 +468,13 @@ def add_excel_image(ws, image_data, cell_reference, max_size=(78, 78)):
         with Image.open(BytesIO(image_data)) as source:
             source = source.convert("RGB")
             source.thumbnail(max_size)
+            image_width, image_height = source.size
             output = BytesIO()
             source.save(output, format="PNG")
         output.seek(0)
         excel_image = XLImage(output)
-        excel_image.width = source.width
-        excel_image.height = source.height
+        excel_image.width = image_width
+        excel_image.height = image_height
         ws.add_image(excel_image, cell_reference)
         return True
     except Exception:
@@ -486,7 +506,7 @@ def create_excel_report(complaints, client):
             "الشكوى": get_value(complaint, "complaint"),
             "القسم": department_arabic(current_department),
             "حالة التصنيف": get_value(complaint, "ai_status", default="Manual"),
-            "المرفق": "مرفق" if image_data else "لا يوجد",
+            "المرفق": "" if image_data else "لا يوجد",
             "الموظف المذكور": get_value(complaint, "responsible_person"),
             "الموظف المسؤول": get_value(complaint, "assigned_employee"),
             "ملاحظات المدير": get_value(complaint, "manager_notes")
@@ -685,35 +705,6 @@ def dashboard(client):
 
     st.caption(f"عرض {len(filtered)} من أصل {total} شكوى")
 
-    # IMAGE GALLERY - SMALL CLICKABLE THUMBNAILS
-    if filtered:
-        gallery_rows = []
-        for item in filtered:
-            if not item.get("image_path"):
-                continue
-            photo = get_complaint_image(client, item.get("image_path"))
-            if not photo:
-                continue
-            guest = html_lib.escape(str(get_value(item, "guest_name", default="نزيل")))
-            gallery_rows.append(
-                "<tr>"
-                f"<td>{html_lib.escape(str(item.get('_display_number', '')))}</td>"
-                f"<td>{guest}</td>"
-                f"<td>{clickable_thumbnail_html(photo, 64)}</td>"
-                "</tr>"
-            )
-
-        if gallery_rows:
-            st.markdown("#### صور الشكاوي المرفقة")
-            gallery_html = (
-                '<div style="width:100%;overflow-x:auto;">'
-                '<table class="image-gallery">'
-                '<thead><tr><th>رقم الشكوى</th><th>اسم النزيل</th><th>الصورة</th></tr></thead>'
-                f'<tbody>{"".join(gallery_rows)}</tbody></table></div>'
-                '<p style="font-size:12px;color:#777;text-align:right;">اضغط على أي صورة لفتحها بالحجم الكامل.</p>'
-            )
-            st.markdown(gallery_html, unsafe_allow_html=True)
-
     # TABLE + SAVE BUTTON
     if filtered:
         table_data = []
@@ -722,7 +713,7 @@ def dashboard(client):
                 NEEDS_REVIEW if needs_manager_review(complaint)
                 else normalize_department(complaint.get("department"))
             )
-            has_image = bool(str(complaint.get("image_path") or "").strip())
+            image_url = get_complaint_image_url(client, complaint.get("image_path"))
             table_data.append({
                 "رقم الشكوى": complaint.get("_display_number"),
                 "اسم النزيل": get_value(complaint, "guest_name"),
@@ -732,7 +723,7 @@ def dashboard(client):
                 "الشكوى": get_value(complaint, "complaint"),
                 "القسم": department_arabic(current_department),
                 "حالة التصنيف": get_value(complaint, "ai_status", default="Manual"),
-                "المرفق": "مرفق" if has_image else "لا يوجد",
+                "المرفق": image_url,
                 "الموظف المذكور": get_value(complaint, "responsible_person"),
                 "الموظف المسؤول": get_value(complaint, "assigned_employee"),
                 "ملاحظات المدير": get_value(complaint, "manager_notes")
@@ -764,7 +755,12 @@ def dashboard(client):
                     max_chars=1000,
                     width="large"
                 ),
-                "الشكوى": st.column_config.TextColumn("الشكوى", width="large")
+                "الشكوى": st.column_config.TextColumn("الشكوى", width="large"),
+                "المرفق": st.column_config.ImageColumn(
+                    "المرفق",
+                    help="صورة الشكوى المرفقة، اضغط عليها لعرضها",
+                    width="small"
+                )
             }
         )
 
