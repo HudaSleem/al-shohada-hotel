@@ -1352,7 +1352,15 @@ def dashboard(client):
 
             with col2:
                 st.write("**رقم الشكوى:**")
-                st.write(display_number)
+                st.markdown(
+                f'<div style="color:#18324B !important;'
+                f'background:transparent !important;'
+                f'border:none !important;'
+                f'box-shadow:none !important;'
+                f'font-size:18px;font-weight:600;'
+                f'text-align:right;direction:rtl;">{display_number}</div>',
+                unsafe_allow_html=True
+                )
                 st.write("**التاريخ والوقت:**")
                 st.write(format_datetime(complaint.get("created_at")))
                 st.write("**حالة التصنيف:**")
