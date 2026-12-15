@@ -623,7 +623,8 @@ def create_excel_report(complaints, client):
             image_url_by_row[excel_row] = get_complaint_image_url(client, complaint.get("image_path"))
 
         export_rows.append({
-            "رقم الشكوى": get_value(complaint, "complaint_ref", default=complaint.get("_display_number")),
+            "رقم الشكوى المرجعي": get_value(complaint, "complaint_ref", default=complaint.get("_display_number")),
+            "الرقم التسلسلي": complaint.get("_display_number"),
             "اسم النزيل": get_value(complaint, "guest_name"),
             "رقم الغرفة": get_value(complaint, "room_number", "room"),
             "رقم الهاتف": get_value(complaint, "mobile"),
@@ -673,7 +674,7 @@ def create_excel_report(complaints, client):
 
         widths = {
             "A": 15, "B": 25, "C": 15, "D": 20, "E": 25, "F": 55,
-            "G": 25, "H": 20, "I": 16, "J": 25, "K": 28, "L": 45
+            "G": 25, "H": 20, "I": 16, "J": 15, "K": 25, "L": 28, "M": 45
         }
         for column, width in widths.items():
             ws.column_dimensions[column].width = width
@@ -844,7 +845,8 @@ def dashboard(client):
             )
             image_url = get_complaint_image_url(client, complaint.get("image_path"))
             table_data.append({
-                "رقم الشكوى": get_value(complaint, "complaint_ref", default=complaint.get("_display_number")),
+                "رقم الشكوى المرجعي": get_value(complaint, "complaint_ref", default=complaint.get("_display_number")),
+                "الرقم التسلسلي": complaint.get("_display_number"),
                 "اسم النزيل": get_value(complaint, "guest_name"),
                 "رقم الغرفة": get_value(complaint, "room_number", "room"),
                 "رقم الهاتف": get_value(complaint, "mobile"),
@@ -1146,14 +1148,17 @@ def dashboard(client):
                 st.write(get_value(complaint, "assigned_employee", default="لم يتم تحديد الموظف"))
 
             with col2:
-                st.write("**رقم الشكوى:**")
+                st.write("**رقم الشكوى المرجعي:**")
+                st.write(display_number)
+                st.write("**الرقم التسلسلي:**")
+                st.write(complaint.get("_display_number", "غير متوفر"))
                 st.markdown(
                     f'<div style="color:#18324B !important;'
                     f'background:transparent !important;'
                     f'border:none !important;'
                     f'box-shadow:none !important;'
                     f'font-size:18px;font-weight:600;'
-                    f'text-align:right;direction:rtl;">{display_number}</div>',
+                    f'text-align:right;direction:rtl;"></div>',
                     unsafe_allow_html=True
                 )
                 st.write("**التاريخ والوقت:**")
