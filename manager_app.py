@@ -162,6 +162,65 @@ div[data-testid="stMetricValue"] {font-size:23px!important;}
 [data-testid="stTextInput"],[data-testid="stTextArea"],[data-testid="stSelectbox"] {width:100%!important;}
 [data-testid="stSidebar"] {max-width:85vw!important;}
 }
+/* FORCE NAVY TEXT IN BOTH LIGHT AND DARK MODES */
+
+/* Main dashboard text */
+[data-testid="stAppViewContainer"] .main .block-container p,
+[data-testid="stAppViewContainer"] .main .block-container label,
+[data-testid="stAppViewContainer"] .main .block-container [data-testid="stMarkdownContainer"],
+[data-testid="stAppViewContainer"] .main .block-container [data-testid="stCaptionContainer"] {
+    color: #18324B !important;
+    -webkit-text-fill-color: #18324B !important;
+}
+
+/* All input fields */
+[data-testid="stTextInput"] input,
+[data-testid="stTextArea"] textarea,
+[data-testid="stNumberInput"] input,
+[data-testid="stDateInput"] input,
+[data-testid="stTimeInput"] input {
+    color: #18324B !important;
+    -webkit-text-fill-color: #18324B !important;
+    background: #FFFFFF !important;
+    caret-color: #18324B !important;
+}
+
+/* Dropdown selected text and options */
+[data-testid="stSelectbox"] *,
+[data-baseweb="select"] *,
+[data-baseweb="popover"] *,
+[role="listbox"] *,
+[role="option"] {
+    color: #18324B !important;
+    -webkit-text-fill-color: #18324B !important;
+}
+
+/* Placeholder text */
+[data-testid="stTextInput"] input::placeholder,
+[data-testid="stTextArea"] textarea::placeholder {
+    color: #18324B !important;
+    -webkit-text-fill-color: #18324B !important;
+    opacity: 0.65 !important;
+}
+
+/* Complaint details */
+[data-testid="stAppViewContainer"] .main .block-container .stMarkdown p,
+[data-testid="stAppViewContainer"] .main .block-container [data-testid="stText"] {
+    color: #18324B !important;
+}
+
+/* Preserve white buttons */
+.stButton button,
+.stDownloadButton button {
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+}
+
+/* Preserve white sidebar text */
+[data-testid="stSidebar"] * {
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
