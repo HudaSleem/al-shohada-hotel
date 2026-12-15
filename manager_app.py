@@ -291,6 +291,81 @@ div[data-testid="stMetric"] {
     color: #FFFFFF !important;
     -webkit-text-fill-color: #FFFFFF !important;
 }
+/* =========================================
+   FORCE READABLE TEXT IN LIGHT & DARK MODE
+========================================= */
+
+/* Main page text */
+[data-testid="stAppViewContainer"] .main,
+[data-testid="stAppViewContainer"] .main p,
+[data-testid="stAppViewContainer"] .main label,
+[data-testid="stAppViewContainer"] .main span,
+[data-testid="stAppViewContainer"] .main h1,
+[data-testid="stAppViewContainer"] .main h2,
+[data-testid="stAppViewContainer"] .main h3,
+[data-testid="stAppViewContainer"] .main [data-testid="stMarkdownContainer"] {
+    color: #18324B !important;
+    -webkit-text-fill-color: #18324B !important;
+}
+
+/* Input fields */
+[data-testid="stTextInput"] input,
+[data-testid="stTextArea"] textarea,
+[data-testid="stNumberInput"] input,
+[data-testid="stDateInput"] input,
+[data-testid="stTimeInput"] input {
+    background-color: #FFFFFF !important;
+    color: #18324B !important;
+    -webkit-text-fill-color: #18324B !important;
+    caret-color: #18324B !important;
+}
+
+/* Select boxes */
+[data-testid="stSelectbox"] div,
+[data-testid="stSelectbox"] span,
+[data-baseweb="select"] *,
+[data-baseweb="popover"] *,
+[role="listbox"] *,
+[role="option"] {
+    color: #18324B !important;
+    -webkit-text-fill-color: #18324B !important;
+}
+
+/* Data editor and tables */
+[data-testid="stDataFrame"],
+[data-testid="stDataEditor"] {
+    color: #18324B !important;
+}
+
+/* Alerts */
+[data-testid="stAlert"],
+[data-testid="stAlert"] p,
+[data-testid="stAlert"] span {
+    background-color: #EAF1F6 !important;
+    color: #18324B !important;
+    -webkit-text-fill-color: #18324B !important;
+}
+
+/* Metrics */
+[data-testid="stMetricLabel"],
+[data-testid="stMetricValue"] {
+    color: #18324B !important;
+    -webkit-text-fill-color: #18324B !important;
+}
+
+/* Buttons */
+.stButton button,
+.stDownloadButton button {
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+}
+
+/* Sidebar */
+[data-testid="stSidebar"],
+[data-testid="stSidebar"] * {
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
