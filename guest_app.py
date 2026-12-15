@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import uuid
 import base64
 import textwrap
+import html
 from supabase import create_client
 from ai_service import classify_department, NEEDS_REVIEW
 
@@ -409,6 +410,24 @@ st.markdown(
     div[role="listbox"] * {
         color: #172D46 !important;
         -webkit-text-fill-color: #172D46 !important;
+    }
+
+    /* Guest information card: force navy text in both light and dark modes */
+    .guest-info-content,
+    .guest-info-content *,
+    .guest-info-content p,
+    .guest-info-content strong,
+    .guest-info-content h3 {
+        color: #172D46 !important;
+        -webkit-text-fill-color: #172D46 !important;
+        opacity: 1 !important;
+    }
+
+    .guest-info-content {
+        direction: inherit;
+        text-align: inherit;
+        line-height: 2;
+        font-size: 16px;
     }
 
     /* Labels and helper text for guest form fields */
@@ -881,23 +900,25 @@ elif st.session_state.page == "complaint":
 
     with st.container(border=True):
 
+        guest_name_display = html.escape(str(guest.get("name", "")))
+        guest_phone_display = html.escape(str(guest.get("phone", "")))
+        guest_room_display = html.escape(str(guest.get("room", "")))
+
         st.markdown(
-            "### معلومات الضيف" if ar else "### Guest Information"
-        )
-
-        st.write(
-            f"**{'الاسم' if ar else 'Name'}:** "
-            f"{guest.get('name', '')}"
-        )
-
-        st.write(
-            f"**{'رقم الجوال' if ar else 'Phone'}:** "
-            f"{guest.get('phone', '')}"
-        )
-
-        st.write(
-            f"**{'رقم الغرفة' if ar else 'Room'}:** "
-            f"{guest.get('room', '')}"
+            f"""
+            <div class="guest-info-content">
+                <h3 style="margin-top:0; margin-bottom:12px;">
+                    {"معلومات الضيف" if ar else "Guest Information"}
+                </h3>
+                <p><strong>{"الاسم" if ar else "Name"}:</strong>
+                   {guest_name_display}</p>
+                <p><strong>{"رقم الجوال" if ar else "Phone"}:</strong>
+                   {guest_phone_display}</p>
+                <p><strong>{"رقم الغرفة" if ar else "Room"}:</strong>
+                   {guest_room_display}</p>
+            </div>
+            """,
+            unsafe_allow_html=True
         )
 
     with st.container(border=True):
