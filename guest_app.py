@@ -128,7 +128,6 @@ st.markdown(
         display: none !important;
     }
 
-    /* Hide Streamlit toolbar / GitHub-Fork controls where supported */
     div[data-testid="stToolbar"],
     div[data-testid="stStatusWidget"] {
         display: none !important;
@@ -185,7 +184,6 @@ st.markdown(
         margin: 5px 0 0;
     }
 
-    /* Long, soft gold divider */
     .divider {
         width: 85%;
         max-width: 420px;
@@ -231,7 +229,6 @@ st.markdown(
         direction: rtl;
     }
 
-    /* Guest feedback hours */
     .hours-description {
         font-family: sans-serif;
         font-size: 15px;
@@ -261,21 +258,21 @@ st.markdown(
     }
 
     .stButton button {
-        background: #d6b36a;
-        color: #17233d;
-        border: none;
+        background: #d6b36a !important;
+        color: #17233d !important;
+        border: none !important;
         border-radius: 5px;
         font-weight: bold;
         padding: 12px 30px;
     }
 
     .stButton button:hover {
-        background: #f0d69d;
-        color: #17233d;
+        background: #f0d69d !important;
+        color: #17233d !important;
     }
 
     .page-title {
-        color: #172D46;
+        color: #172D46 !important;
         text-align: center;
         font-size: 34px;
         font-weight: bold;
@@ -283,7 +280,7 @@ st.markdown(
     }
 
     .page-subtitle {
-        color: #8A806F;
+        color: #8A806F !important;
         text-align: center;
         font-size: 17px;
         margin-bottom: 10px !important;
@@ -296,6 +293,7 @@ st.markdown(
         font-weight: 600 !important;
     }
 
+    /* Default form field styling */
     .stTextInput input,
     .stTextArea textarea {
         background: #FFFFFF !important;
@@ -303,11 +301,13 @@ st.markdown(
         -webkit-text-fill-color: #172D46 !important;
         border: 1px solid #D6C5A5 !important;
         border-radius: 8px !important;
+        caret-color: #172D46 !important;
     }
 
     .stTextInput input::placeholder,
     .stTextArea textarea::placeholder {
         color: #8A806F !important;
+        -webkit-text-fill-color: #8A806F !important;
         opacity: 1 !important;
     }
 
@@ -348,6 +348,98 @@ st.markdown(
         }
     }
 
+    </style>
+    """,
+    unsafe_allow_html=True
+)
+
+
+# =====================================================
+# 6-B. FORCE NAVY TEXT IN LIGHT AND DARK PHONE MODES
+# =====================================================
+
+st.markdown(
+    """
+    <style>
+    /* Keep all form controls readable regardless of the device theme. */
+    .stApp div[data-baseweb="input"],
+    .stApp div[data-baseweb="textarea"],
+    .stApp div[data-baseweb="select"] > div,
+    .stApp div[data-testid="stTextInput"] input,
+    .stApp div[data-testid="stTextArea"] textarea,
+    .stApp input,
+    .stApp textarea,
+    .stApp select {
+        background-color: #FFFFFF !important;
+        color: #172D46 !important;
+        -webkit-text-fill-color: #172D46 !important;
+        caret-color: #172D46 !important;
+        border-color: #D6C5A5 !important;
+        opacity: 1 !important;
+    }
+
+    .stApp input::placeholder,
+    .stApp textarea::placeholder {
+        color: #8A806F !important;
+        -webkit-text-fill-color: #8A806F !important;
+        opacity: 1 !important;
+    }
+
+    /* Autofill can otherwise turn text white on some browsers. */
+    .stApp input:-webkit-autofill,
+    .stApp input:-webkit-autofill:hover,
+    .stApp input:-webkit-autofill:focus {
+        -webkit-text-fill-color: #172D46 !important;
+        box-shadow: 0 0 0 1000px #FFFFFF inset !important;
+        caret-color: #172D46 !important;
+    }
+
+    /* Dropdown menu and its options */
+    div[data-baseweb="popover"],
+    div[data-baseweb="menu"],
+    div[data-baseweb="popover"] ul,
+    div[data-baseweb="popover"] li,
+    div[role="listbox"],
+    div[role="option"] {
+        background-color: #FFFFFF !important;
+        color: #172D46 !important;
+    }
+
+    div[role="option"] *,
+    div[role="listbox"] * {
+        color: #172D46 !important;
+        -webkit-text-fill-color: #172D46 !important;
+    }
+
+    /* Labels and helper text for guest form fields */
+    .stTextInput label,
+    .stTextArea label,
+    .stFileUploader label,
+    .stTextInput [data-testid="stWidgetLabel"],
+    .stTextArea [data-testid="stWidgetLabel"],
+    .stFileUploader [data-testid="stWidgetLabel"] {
+        color: #172D46 !important;
+    }
+
+    /* Keep uploaded file name and uploader instructions readable */
+    .stFileUploader,
+    .stFileUploader *,
+    [data-testid="stFileUploaderDropzone"],
+    [data-testid="stFileUploaderDropzone"] * {
+        color: #172D46 !important;
+    }
+
+    [data-testid="stFileUploaderDropzone"] {
+        background-color: #FFFFFF !important;
+        border-color: #D6C5A5 !important;
+    }
+
+    /* Buttons retain the hotel's navy/gold palette */
+    .stButton button,
+    .stButton button * {
+        color: #17233D !important;
+        -webkit-text-fill-color: #17233D !important;
+    }
     </style>
     """,
     unsafe_allow_html=True
@@ -422,15 +514,12 @@ def save_complaint(
 
     try:
 
-        # Upload image if provided
         if uploaded_file is not None:
             image_path = upload_complaint_image(
                 uploaded_file,
                 complaint_id
             )
 
-        # Classify immediately when the guest submits the complaint.
-        # The manager can review and correct the suggested department later.
         department = classify_department(complaint_text, language)
         ai_status = "Completed" if department != NEEDS_REVIEW else "Needs Review"
 
@@ -468,7 +557,6 @@ def save_complaint(
 
     except Exception:
 
-        # Remove uploaded image if database insert fails
         if image_path:
             try:
                 supabase.storage.from_(
@@ -791,7 +879,6 @@ elif st.session_state.page == "complaint":
         unsafe_allow_html=True
     )
 
-    # Guest information
     with st.container(border=True):
 
         st.markdown(
@@ -813,7 +900,6 @@ elif st.session_state.page == "complaint":
             f"{guest.get('room', '')}"
         )
 
-    # Complaint form
     with st.container(border=True):
 
         description = st.text_area(
@@ -861,7 +947,6 @@ elif st.session_state.page == "complaint":
                 "Maximum image size is 5 MB."
             )
 
-    # Submit complaint
     if st.button(
         "إرسال الشكوى" if ar else "Submit Complaint",
         use_container_width=True,
