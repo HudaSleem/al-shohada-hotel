@@ -68,8 +68,11 @@ CLASSIFICATION_STATUS_NAMES = {
     # Old records that were corrected manually are shown as completed.
     "Manual": "مكتمل"
 }
+# Use one clear value for each Arabic status shown in the table.
+# Manual is an old database value, so it is displayed as Completed.
 CLASSIFICATION_STATUS_VALUES = {
-    arabic: english for english, arabic in CLASSIFICATION_STATUS_NAMES.items()
+    "مكتمل": "Completed",
+    "بحاجة للمراجعة": "Needs Review"
 }
 
 
@@ -386,85 +389,52 @@ def reclassify_pending_complaints(client, complaints):
 def save_department_correction(client, complaint_id, selected_department):
     if selected_department not in DEPARTMENTS:
         raise ValueError("يرجى اختيار قسم صحيح من القائمة.")
-
-    response = (
-        client.table("complaints")
-        .update({
-            "department": selected_department,
-            "ai_status": "Completed",
-            "analysis_error": None
-        })
-        .eq("id", complaint_id)
-        .select("id")
-        .execute()
-    )
-
+    response = client.table("complaints").update({
+        "department": selected_department,
+        "ai_status": "Completed",
+        "analysis_error": None
+    }).eq("id", complaint_id).select("id").execute()
     if not response.data:
         raise RuntimeError("لم يتم تأكيد حفظ القسم.")
-
     return True
 
 
+# This function saves the employee assigned to the complaint.
 def save_assigned_employee(client, complaint_id, employee_name):
     employee_name = str(employee_name or "").strip()
-
-    response = (
-        client.table("complaints")
-        .update({
-            "assigned_employee": employee_name or None
-        })
-        .eq("id", complaint_id)
-        .select("id")
-        .execute()
-    )
-
+    response = client.table("complaints").update({
+        "assigned_employee": employee_name or None
+    }).eq("id", complaint_id).select("id").execute()
     if not response.data:
-        raise RuntimeError("لم يتم تأكيد حفظ اسم الموظف.")
-
+        raise RuntimeError("لم يتم تأكيد حفظ اسم الموظف. يرجى التأكد من وجود عمود assigned_employee في Supabase.")
     return True
 
 
+# This function saves the manager notes.
 def save_manager_notes(client, complaint_id, notes):
     notes = str(notes or "").strip()
-
-    response = (
-        client.table("complaints")
-        .update({
-            "manager_notes": notes or None
-        })
-        .eq("id", complaint_id)
-        .select("id")
-        .execute()
-    )
-
+    response = client.table("complaints").update({
+        "manager_notes": notes or None
+    }).eq("id", complaint_id).select("id").execute()
     if not response.data:
-        raise RuntimeError("لم يتم تأكيد حفظ ملاحظات المدير.")
-
+        raise RuntimeError("لم يتم تأكيد حفظ ملاحظات المدير. يرجى التأكد من وجود عمود manager_notes في Supabase.")
     return True
 
 
+# This function saves the classification status if the value is allowed.
 def save_classification_status(client, complaint_id, status):
     allowed_statuses = ("Completed", "Needs Review")
     status = str(status or "").strip()
-
     if status not in allowed_statuses:
         raise ValueError("يرجى اختيار حالة تصنيف صحيحة من القائمة.")
-
-    response = (
-        client.table("complaints")
-        .update({
-            "ai_status": status
-        })
-        .eq("id", complaint_id)
-        .select("id")
-        .execute()
-    )
-
+    response = client.table("complaints").update({
+        "ai_status": status
+    }).eq("id", complaint_id).select("id").execute()
     if not response.data:
-        raise RuntimeError("لم يتم تأكيد حفظ حالة التصنيف.")
-
+        raise RuntimeError("لم يتم تأكيد حفظ حالة التصنيف. تحقق من وجود عمود ai_status في Supabase.")
     return True
-    
+
+
 # =====================================================
 # 11. DELETE ALL CURRENT COMPLAINTS
 # =====================================================
@@ -1125,7 +1095,7 @@ def dashboard(client):
                 st.rerun()
             except Exception as error:
                 st.error("تعذر حفظ التعديلات.")
-                st.caption(str(error))
+                st.exception(error)
     else:
         st.info("لا توجد شكاوي تطابق خيارات البحث أو التصفية.")
 
