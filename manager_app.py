@@ -623,7 +623,7 @@ def create_excel_report(complaints, client):
             image_url_by_row[excel_row] = get_complaint_image_url(client, complaint.get("image_path"))
 
         export_rows.append({
-            "رقم الشكوى": complaint.get("_display_number"),
+            "رقم الشكوى": get_value(complaint, "complaint_ref", default=complaint.get("_display_number")),
             "اسم النزيل": get_value(complaint, "guest_name"),
             "رقم الغرفة": get_value(complaint, "room_number", "room"),
             "رقم الهاتف": get_value(complaint, "mobile"),
@@ -844,7 +844,7 @@ def dashboard(client):
             )
             image_url = get_complaint_image_url(client, complaint.get("image_path"))
             table_data.append({
-                "رقم الشكوى": complaint.get("_display_number"),
+                "رقم الشكوى": get_value(complaint, "complaint_ref", default=complaint.get("_display_number")),
                 "اسم النزيل": get_value(complaint, "guest_name"),
                 "رقم الغرفة": get_value(complaint, "room_number", "room"),
                 "رقم الهاتف": get_value(complaint, "mobile"),
@@ -1115,7 +1115,7 @@ def dashboard(client):
         st.markdown('<div class="section-heading">تفاصيل الشكوى</div>', unsafe_allow_html=True)
 
         complaint_options = {
-            f"الشكوى رقم {item.get('_display_number')} — {get_value(item, 'guest_name', default='نزيل')}": item
+            f"الشكوى رقم {get_value(item, 'complaint_ref', default=item.get('_display_number'))} — {get_value(item, 'guest_name', default='نزيل')}": item
             for item in filtered
         }
         selected_complaint_label = st.selectbox(
@@ -1125,7 +1125,7 @@ def dashboard(client):
             key="selected_complaint_details"
         )
         complaint = complaint_options[selected_complaint_label]
-        display_number = complaint.get("_display_number", complaint.get("id"))
+        display_number = get_value(complaint, "complaint_ref", default=complaint.get("_display_number", complaint.get("id")))
         database_id = complaint.get("id")
         guest_name = get_value(complaint, "guest_name", default="نزيل")
 
