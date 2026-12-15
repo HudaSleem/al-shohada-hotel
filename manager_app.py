@@ -6,6 +6,8 @@ import requests
 
 from pathlib import Path
 from io import BytesIO
+import zipfile
+import xml.etree.ElementTree as ET
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from PIL import Image
@@ -414,7 +416,7 @@ def get_complaint_image_url(client, image_path):
     if not storage_path:
         return ""
     try:
-        result = client.storage.from_(BUCKET_NAME).create_signed_url(storage_path, 3600)
+        result = client.storage.from_(BUCKET_NAME).create_signed_url(storage_path, 604800)
         if isinstance(result, dict):
             return result.get("signedURL") or result.get("signedUrl") or ""
         return getattr(result, "signed_url", "") or ""
@@ -460,6 +462,90 @@ def clickable_thumbnail_html(image_data, width=64):
         return '<span style="color:#888;">تعذر عرض الصورة</span>'
 
 
+def clickable_full_image_html(image_data, max_width=420):
+    """Show a preview that opens the original image in a separate browser tab."""
+    if not image_data:
+        return '<span style="color:#888;">لا توجد صورة</span>'
+    try:
+        mime = "image/jpeg"
+        with Image.open(BytesIO(image_data)) as im:
+            mime = Image.MIME.get(im.format, "image/jpeg")
+        encoded = base64.b64encode(image_data).decode("ascii")
+        source = f"data:{mime};base64,{encoded}"
+        return (
+            '<div style="text-align:right;direction:rtl;">'
+            f'<a href="{source}" target="_blank" rel="noopener" '
+            'title="اضغط لفتح الصورة بالحجم الأصلي" '
+            'style="display:inline-block;cursor:zoom-in;">'
+            f'<img src="{source}" alt="صورة الشكوى" '
+            f'style="display:block;max-width:{max_width}px;max-height:420px;'
+            'width:auto;height:auto;object-fit:contain;border-radius:12px;'
+            'border:1px solid #B18B52;box-shadow:0 3px 12px rgba(0,0,0,.12);">'
+            '</a><div style="font-size:13px;color:#8A6A3C;margin-top:7px;">'
+            'اضغط على الصورة لفتحها بالحجم الأصلي</div></div>'
+        )
+    except Exception:
+        return '<span style="color:#888;">تعذر عرض الصورة</span>'
+
+
+def add_image_hyperlinks_to_xlsx(xlsx_bytes, image_urls):
+    """Attach external hyperlinks to embedded Excel pictures so clicking opens originals."""
+    if not image_urls:
+        return xlsx_bytes
+    xdr_ns = "http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"
+    a_ns = "http://schemas.openxmlformats.org/drawingml/2006/main"
+    r_ns = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    rel_ns = "http://schemas.openxmlformats.org/package/2006/relationships"
+    ET.register_namespace("xdr", xdr_ns)
+    ET.register_namespace("a", a_ns)
+    ET.register_namespace("r", r_ns)
+    source = BytesIO(xlsx_bytes)
+    output = BytesIO()
+    with zipfile.ZipFile(source, "r") as zin, zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as zout:
+        for item in zin.infolist():
+            data = zin.read(item.filename)
+            if item.filename == "xl/drawings/drawing1.xml":
+                root = ET.fromstring(data)
+                pics = root.findall(f".//{{{xdr_ns}}}pic")
+                rel_path = "xl/drawings/_rels/drawing1.xml.rels"
+                try:
+                    rel_root = ET.fromstring(zin.read(rel_path))
+                except KeyError:
+                    rel_root = ET.Element(f"{{{rel_ns}}}Relationships")
+                used_ids = {rel.attrib.get("Id") for rel in rel_root}
+                next_id = 1
+                for pic, url in zip(pics, image_urls):
+                    if not url:
+                        continue
+                    c_nv_pr = pic.find(f".//{{{xdr_ns}}}cNvPr")
+                    if c_nv_pr is None:
+                        continue
+                    while f"rId{next_id}" in used_ids:
+                        next_id += 1
+                    rel_id = f"rId{next_id}"
+                    used_ids.add(rel_id)
+                    next_id += 1
+                    click = ET.SubElement(c_nv_pr, f"{{{a_ns}}}hlinkClick")
+                    click.set(f"{{{r_ns}}}id", rel_id)
+                    relationship = ET.SubElement(rel_root, f"{{{rel_ns}}}Relationship")
+                    relationship.set("Id", rel_id)
+                    relationship.set("Type", "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink")
+                    relationship.set("Target", url)
+                    relationship.set("TargetMode", "External")
+                data = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+                zout.writestr(item, data)
+                rel_data = ET.tostring(rel_root, encoding="utf-8", xml_declaration=True)
+                zout.writestr(rel_path, rel_data)
+            elif item.filename == "xl/drawings/_rels/drawing1.xml.rels":
+                # Replaced together with drawing1.xml above.
+                continue
+            else:
+                zout.writestr(item, data)
+        if "xl/drawings/drawing1.xml" not in zin.namelist():
+            return xlsx_bytes
+    return output.getvalue()
+
+
 def add_excel_image(ws, image_data, cell_reference, max_size=(78, 78)):
     """Embed an image in an Excel cell while preserving the source bytes."""
     if not image_data:
@@ -487,6 +573,7 @@ def add_excel_image(ws, image_data, cell_reference, max_size=(78, 78)):
 def create_excel_report(complaints, client):
     export_rows = []
     image_data_by_row = {}
+    image_url_by_row = {}
 
     for excel_row, complaint in enumerate(complaints, start=2):
         current_department = (
@@ -496,6 +583,7 @@ def create_excel_report(complaints, client):
         image_data = get_complaint_image(client, complaint.get("image_path"))
         if image_data:
             image_data_by_row[excel_row] = image_data
+            image_url_by_row[excel_row] = get_complaint_image_url(client, complaint.get("image_path"))
 
         export_rows.append({
             "رقم الشكوى": complaint.get("_display_number"),
@@ -553,9 +641,10 @@ def create_excel_report(complaints, client):
         for column, width in widths.items():
             ws.column_dimensions[column].width = width
 
-        # Embed the real complaint photos in the attachment column (I).
+        # Embed each complaint photo in its own attachment cell and enlarge the row.
         for excel_row, image_data in image_data_by_row.items():
-            add_excel_image(ws, image_data, f"I{excel_row}")
+            add_excel_image(ws, image_data, f"I{excel_row}", max_size=(145, 105))
+            ws.row_dimensions[excel_row].height = 86
 
         ws.sheet_view.rightToLeft = True
         ws.freeze_panes = "A2"
@@ -567,7 +656,12 @@ def create_excel_report(complaints, client):
         ws.page_setup.orientation = "landscape"
 
     buffer.seek(0)
-    return buffer.getvalue()
+    excel_bytes = buffer.getvalue()
+    # Clicking an embedded picture in Excel opens its original image URL.
+    return add_image_hyperlinks_to_xlsx(
+        excel_bytes,
+        [image_url_by_row[row] for row in sorted(image_data_by_row)]
+    )
 
 
 # =====================================================
@@ -958,8 +1052,7 @@ def dashboard(client):
             if image_path:
                 image_data = get_complaint_image(client, image_path)
                 if image_data:
-                    # Small preview; Streamlit's built-in image viewer opens it larger on click.
-                    st.image(image_data, caption="اضغط على الصورة لعرضها بالحجم الكامل", width=180)
+                    st.markdown(clickable_full_image_html(image_data), unsafe_allow_html=True)
                 else:
                     st.error("تعذر تحميل الصورة.")
             else:
