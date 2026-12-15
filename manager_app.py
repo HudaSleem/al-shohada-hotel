@@ -221,6 +221,36 @@ div[data-testid="stMetricValue"] {font-size:23px!important;}
     color: #FFFFFF !important;
     -webkit-text-fill-color: #FFFFFF !important;
 }
+/* FINAL OVERRIDE - FORCE NAVY TEXT */
+[data-testid="stAppViewContainer"] main .block-container *:not(button):not(button *):not(svg):not(path) {
+    color: #18324B !important;
+    -webkit-text-fill-color: #18324B !important;
+}
+
+/* Keep buttons white */
+[data-testid="stAppViewContainer"] main .block-container button,
+[data-testid="stAppViewContainer"] main .block-container button * {
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+}
+
+/* Keep sidebar white */
+[data-testid="stSidebar"] * {
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+}
+
+/* Keep gold subtitle */
+.hotel-subtitle {
+    color: #B18B52 !important;
+    -webkit-text-fill-color: #B18B52 !important;
+}
+
+/* Keep table header colors */
+.image-gallery th {
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
