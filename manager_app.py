@@ -67,6 +67,21 @@ DEPARTMENT_ENGLISH_NAMES = {
 }
 DEPARTMENTS = list(DEPARTMENT_NAMES.keys())
 
+CLASSIFICATION_STATUS_NAMES = {
+    "Completed": "مكتمل",
+    "Needs Review": "بحاجة للمراجعة",
+    # Older manually corrected records are treated as completed classifications.
+    "Manual": "مكتمل"
+}
+CLASSIFICATION_STATUS_VALUES = {
+    arabic: english for english, arabic in CLASSIFICATION_STATUS_NAMES.items()
+}
+
+
+def classification_status_arabic(value):
+    status = str(value or "Manual").strip()
+    return CLASSIFICATION_STATUS_NAMES.get(status, status)
+
 
 # =====================================================
 # 2. DESIGN - DESKTOP + MOBILE
@@ -311,7 +326,7 @@ def save_department_correction(client, complaint_id, selected_department):
         raise ValueError("يرجى اختيار قسم صحيح من القائمة.")
     response = client.table("complaints").update({
         "department": selected_department,
-        "ai_status": "Manual",
+        "ai_status": "Completed",
         "analysis_error": None
     }).eq("id", complaint_id).execute()
     if not response.data:
@@ -336,6 +351,19 @@ def save_manager_notes(client, complaint_id, notes):
     }).eq("id", complaint_id).execute()
     if not response.data:
         raise RuntimeError("لم يتم تأكيد حفظ ملاحظات المدير. يرجى التأكد من وجود عمود manager_notes في Supabase.")
+    return True
+
+
+def save_classification_status(client, complaint_id, status):
+    allowed_statuses = ("Completed", "Needs Review")
+    status = str(status or "").strip()
+    if status not in allowed_statuses:
+        raise ValueError("يرجى اختيار حالة تصنيف صحيحة من القائمة.")
+    response = client.table("complaints").update({
+        "ai_status": status
+    }).eq("id", complaint_id).execute()
+    if not response.data:
+        raise RuntimeError("لم يتم تأكيد حفظ حالة التصنيف. تحقق من وجود عمود ai_status في Supabase.")
     return True
 
 
@@ -823,7 +851,7 @@ def dashboard(client):
                 "التاريخ والوقت": format_datetime(complaint.get("created_at")),
                 "الشكوى": get_value(complaint, "complaint"),
                 "القسم": department_arabic(current_department),
-                "حالة التصنيف": get_value(complaint, "ai_status", default="Manual"),
+                "حالة التصنيف": classification_status_arabic(get_value(complaint, "ai_status", default="Manual")),
                 "المرفق": image_url,
                 "الموظف المذكور": get_value(complaint, "responsible_person"),
                 "الموظف المسؤول": get_value(complaint, "assigned_employee"),
@@ -841,7 +869,7 @@ def dashboard(client):
             key="complaints_inline_editor",
             disabled=[
                 column for column in table_df.columns
-                if column not in ("القسم", "الموظف المسؤول", "ملاحظات المدير")
+                if column not in ("القسم", "حالة التصنيف", "الموظف المسؤول", "ملاحظات المدير")
             ],
             column_config={
                 "القسم": st.column_config.SelectboxColumn(
@@ -850,6 +878,13 @@ def dashboard(client):
                     options=["بانتظار تحديد القسم"] + [
                         DEPARTMENT_NAMES[department] for department in DEPARTMENTS
                     ],
+                    required=True,
+                    width="medium"
+                ),
+                "حالة التصنيف": st.column_config.SelectboxColumn(
+                    "حالة التصنيف",
+                    help="يمكنك تعديل حالة تصنيف الشكوى مباشرة من الجدول",
+                    options=["مكتمل", "بحاجة للمراجعة"],
                     required=True,
                     width="medium"
                 ),
@@ -901,6 +936,31 @@ def dashboard(client):
                                 f"{original.get('_display_number')}."
                             )
                         save_department_correction(client, row_id, selected_department)
+                        saved_count += 1
+
+                    # Save classification status
+                    status_value = row.get("حالة التصنيف", "")
+                    classification_status_ar = (
+                        "" if pd.isna(status_value)
+                        else str(status_value).strip()
+                    )
+                    classification_status = CLASSIFICATION_STATUS_VALUES.get(
+                        classification_status_ar
+                    )
+                    old_classification_status = str(
+                        original.get("ai_status") or "Needs Review"
+                    ).strip()
+                    if old_classification_status == "Manual":
+                        old_classification_status = "Completed"
+                    if classification_status is None:
+                        raise ValueError(
+                            f"يرجى اختيار حالة تصنيف صحيحة للشكوى رقم "
+                            f"{original.get('_display_number')}."
+                        )
+                    if classification_status != old_classification_status:
+                        save_classification_status(
+                            client, row_id, classification_status
+                        )
                         saved_count += 1
 
                     # Save assigned employee
@@ -1028,7 +1088,7 @@ def dashboard(client):
                         st.session_state["delete_backup_choice"] = None
                         st.rerun()
 
-    # COMPLAINT DETAILS + DEPARTMENT CORRECTION
+    # COMPLAINT DETAILS
     if filtered:
         st.divider()
         st.markdown('<div class="section-heading">تفاصيل الشكوى</div>', unsafe_allow_html=True)
@@ -1101,34 +1161,6 @@ def dashboard(client):
             else:
                 st.info("لا توجد صورة مرفقة لهذه الشكوى.")
 
-        st.divider()
-        with st.container(border=True):
-            st.markdown('<div class="section-heading">تعديل القسم</div>', unsafe_allow_html=True)
-            current_department = normalize_department(complaint.get("department"))
-            department_options = [NEEDS_REVIEW] + DEPARTMENTS
-            if current_department not in department_options:
-                current_department = NEEDS_REVIEW
-            current_index = department_options.index(current_department)
-
-            selected_department_to_save = st.selectbox(
-                "اختيار القسم الصحيح",
-                department_options,
-                index=current_index,
-                format_func=lambda value: "بانتظار تحديد القسم" if value == NEEDS_REVIEW else department_bilingual(value),
-                key=f"department_choice_{database_id}"
-            )
-
-            if st.button("حفظ القسم", key=f"save_department_{database_id}", use_container_width=True):
-                if selected_department_to_save == NEEDS_REVIEW:
-                    st.warning("يرجى اختيار قسم من القائمة قبل الحفظ.")
-                else:
-                    try:
-                        save_department_correction(client, database_id, selected_department_to_save)
-                        st.success("تم حفظ القسم بنجاح.")
-                        st.rerun()
-                    except Exception as error:
-                        st.error("تعذر حفظ القسم.")
-                        st.caption(str(error))
 
     # EXCEL EXPORT - LAST SECTION
     st.divider()
