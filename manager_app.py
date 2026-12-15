@@ -632,8 +632,8 @@ def create_excel_report(complaints, client):
             "القسم": department_arabic(current_department),
             "حالة التصنيف": get_value(complaint, "ai_status", default="Manual"),
             "المرفق": "" if image_data else "لا يوجد",
-            "الموظف المذكور": get_value(complaint, "responsible_person"),
-            "الموظف المسؤول": get_value(complaint, "assigned_employee"),
+            "الموظف المذكور في الشكوى": get_value(complaint, "responsible_person"),
+            "الموظف الذي باشر الحالة": get_value(complaint, "assigned_employee"),
             "ملاحظات المدير": get_value(complaint, "manager_notes")
         })
 
@@ -853,8 +853,8 @@ def dashboard(client):
                 "القسم": department_arabic(current_department),
                 "حالة التصنيف": classification_status_arabic(get_value(complaint, "ai_status", default="Manual")),
                 "المرفق": image_url,
-                "الموظف المذكور": get_value(complaint, "responsible_person"),
-                "الموظف المسؤول": get_value(complaint, "assigned_employee"),
+                "الموظف المذكور في الشكوى": get_value(complaint, "responsible_person"),
+                "الموظف الذي باشر الحالة": get_value(complaint, "assigned_employee"),
                 "ملاحظات المدير": get_value(complaint, "manager_notes")
             })
 
@@ -869,7 +869,7 @@ def dashboard(client):
             key="complaints_inline_editor",
             disabled=[
                 column for column in table_df.columns
-                if column not in ("القسم", "حالة التصنيف", "الموظف المسؤول", "ملاحظات المدير")
+                if column not in ("القسم", "حالة التصنيف", "الموظف الذي باشر الحالة", "ملاحظات المدير")
             ],
             column_config={
                 "القسم": st.column_config.SelectboxColumn(
@@ -888,9 +888,9 @@ def dashboard(client):
                     required=True,
                     width="medium"
                 ),
-                "الموظف المسؤول": st.column_config.TextColumn(
-                    "الموظف المسؤول",
-                    help="اسم الموظف المسؤول عن متابعة الشكوى",
+                "الموظف الذي باشر الحالة": st.column_config.TextColumn(
+                    "الموظف الذي باشر الحالة",
+                    help="اسم الموظف الذي باشر التعامل مع الحالة",
                     max_chars=120,
                     width="medium"
                 ),
@@ -964,7 +964,7 @@ def dashboard(client):
                         saved_count += 1
 
                     # Save assigned employee
-                    employee_value = row.get("الموظف المسؤول", "")
+                    employee_value = row.get("الموظف الذي باشر الحالة", "")
                     employee_name = "" if pd.isna(employee_value) else str(employee_value).strip()
                     old_employee = str(original.get("assigned_employee") or "").strip()
                     if employee_name != old_employee:
@@ -1142,7 +1142,7 @@ def dashboard(client):
                 st.write(get_value(complaint, "mobile", default="غير متوفر"))
                 st.write("**الموظف المذكور في الشكوى:**")
                 st.write(get_value(complaint, "responsible_person", default="غير محدد"))
-                st.write("**الموظف المسؤول عن المتابعة:**")
+                st.write("**الموظف الذي باشر الحالة:**")
                 st.write(get_value(complaint, "assigned_employee", default="لم يتم تحديد الموظف"))
 
             with col2:
@@ -1181,8 +1181,6 @@ def dashboard(client):
                     st.error("تعذر تحميل الصورة.")
             else:
                 st.info("لا توجد صورة مرفقة لهذه الشكوى.")
-
-
 
 
 # =====================================================
