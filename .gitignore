@@ -1,8 +1,23 @@
+# Ignore the virtual environment folder because it contains installed packages.
 .venv/
+
+# Ignore Python cache folders because they are created automatically when running the code.
 __pycache__/
+
+# Ignore compiled Python files.
 *.pyc
+
+# Ignore the environment file because it may contain private information and passwords.
 .env
+
+# Ignore the Streamlit secrets file because it contains private keys and login information.
 .streamlit/secrets.toml
+
+# Ignore the local database file because it contains stored complaint data.
 complaints.db
+
+# Ignore the uploads folder because it contains uploaded files.
 uploads/
+
+# Ignore files or folders named pyc inside any subfolder.
 */pyc
