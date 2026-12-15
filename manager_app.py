@@ -421,6 +421,38 @@ div[data-testid="stMetric"] {
     color: #FFFFFF !important;
     -webkit-text-fill-color: #FFFFFF !important;
 }
+/* REMOVE COLORED BOXES FROM SUCCESS AND INFO MESSAGES */
+
+[data-testid="stAlert"],
+[data-testid="stAlert"] > div,
+div[role="alert"] {
+    background: transparent !important;
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    outline: none !important;
+}
+
+/* Keep alert text clear */
+[data-testid="stAlert"] p,
+[data-testid="stAlert"] span,
+[data-testid="stAlert"] div {
+    color: #18324B !important;
+    -webkit-text-fill-color: #18324B !important;
+    font-size: 17px !important;
+    font-weight: 600 !important;
+}
+
+/* Remove alert icons */
+[data-testid="stAlert"] svg {
+    display: none !important;
+}
+
+/* Remove extra colored padding */
+[data-testid="stAlert"] {
+    padding: 5px 0 !important;
+    margin: 5px 0 !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
