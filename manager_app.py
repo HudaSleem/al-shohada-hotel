@@ -12,6 +12,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 from PIL import Image
 from supabase import create_client
+from ai_service import classify_department
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.worksheet.table import Table, TableStyleInfo
 from openpyxl.drawing.image import Image as XLImage
@@ -32,38 +33,30 @@ SAUDI_TIMEZONE = ZoneInfo("Asia/Riyadh")
 NEEDS_REVIEW = "Needs Review"
 
 DEPARTMENT_NAMES = {
-    "Food and Beverage": "الأغذية والمشروبات",
-    "Housekeeping": "التدبير المنزلي",
     "Maintenance": "الصيانة",
     "Reception": "الاستقبال",
+    "Parking": "مواقف السيارات",
+    "Food and Beverage": "الأغذية والمشروبات",
     "Room Service": "الإشراف الداخلي",
     "Telephone and Central": "السنترال والاتصالات",
     "Bell Desk": "حمل الحقائب",
-    "Security": "الأمن والسلامة",
     "Laundry": "المغسلة",
     "Information Technology": "تقنية المعلومات",
-    "Parking": "مواقف السيارات",
-    "Guest Relations": "علاقات النزلاء",
-    "Reservations": "الحجوزات",
-    "Public Areas": "المرافق العامة",
-    "Other Services": "الخدمات الأخرى"
+    "Guest Relations": "علاقات الضيوف",
+    "Reservations": "الحجوزات"
 }
 DEPARTMENT_ENGLISH_NAMES = {
-    "Food and Beverage": "Food and Beverage",
-    "Housekeeping": "Housekeeping",
     "Maintenance": "Maintenance",
     "Reception": "Reception",
+    "Parking": "Parking",
+    "Food and Beverage": "Food and Beverage",
     "Room Service": "Room Service",
     "Telephone and Central": "Operator",
     "Bell Desk": "Bell Desk",
-    "Security": "Security",
     "Laundry": "Laundry",
     "Information Technology": "Information Technology",
-    "Parking": "Parking",
     "Guest Relations": "Guest Relations",
-    "Reservations": "Reservations",
-    "Public Areas": "Public Areas",
-    "Other Services": "Other Services"
+    "Reservations": "Reservations"
 }
 DEPARTMENTS = list(DEPARTMENT_NAMES.keys())
 
@@ -217,22 +210,29 @@ def normalize_department(value):
                 "pending ai analysis", "بانتظار التحليل", "بحاجة للمراجعة"):
         return NEEDS_REVIEW
     aliases = {
-        "food and beverage": "Food and Beverage", "food & beverage": "Food and Beverage", "f&b": "Food and Beverage",
-        "housekeeping": "Housekeeping", "maintenance": "Maintenance", "reception": "Reception",
+        "maintenance": "Maintenance", "reception": "Reception",
+        "parking": "Parking", "food and beverage": "Food and Beverage",
+        "food & beverage": "Food and Beverage", "f&b": "Food and Beverage",
         "room service": "Room Service", "telephone and central": "Telephone and Central",
-        "operator": "Telephone and Central", "telephone": "Telephone and Central", "central": "Telephone and Central",
-        "bell desk": "Bell Desk", "security": "Security", "laundry": "Laundry",
-        "information technology": "Information Technology", "it": "Information Technology", "parking": "Parking",
-        "guest relations": "Guest Relations", "reservations": "Reservations", "public areas": "Public Areas",
-        "other services": "Other Services", "other": "Other Services",
-        "الأغذية والمشروبات": "Food and Beverage", "الاغذية والمشروبات": "Food and Beverage",
-        "التدبير المنزلي": "Housekeeping", "الصيانة": "Maintenance", "الاستقبال": "Reception",
-        "الإشراف الداخلي": "Room Service", "الاشراف الداخلي": "Room Service",
-        "السنترال والاتصالات": "Telephone and Central", "السنترال": "Telephone and Central",
-        "حمل الحقائب": "Bell Desk", "الأمن والسلامة": "Security", "الامن والسلامة": "Security",
-        "المغسلة": "Laundry", "تقنية المعلومات": "Information Technology", "مواقف السيارات": "Parking",
-        "علاقات النزلاء": "Guest Relations", "الحجوزات": "Reservations", "المرافق العامة": "Public Areas",
-        "الخدمات الأخرى": "Other Services", "الخدمات الاخرى": "Other Services"
+        "operator": "Telephone and Central", "telephone": "Telephone and Central",
+        "central": "Telephone and Central", "bell desk": "Bell Desk",
+        "laundry": "Laundry", "information technology": "Information Technology",
+        "it": "Information Technology", "guest relations": "Guest Relations",
+        "guest relation": "Guest Relations", "reservations": "Reservations",
+        # Legacy/removed departments are automatically mapped to the closest active team.
+        "housekeeping": "Room Service", "public areas": "Room Service",
+        "security": "Guest Relations", "other services": "Guest Relations", "other": "Guest Relations",
+        "الصيانة": "Maintenance", "الاستقبال": "Reception",
+        "مواقف السيارات": "Parking", "الأغذية والمشروبات": "Food and Beverage",
+        "الاغذية والمشروبات": "Food and Beverage", "الإشراف الداخلي": "Room Service",
+        "الاشراف الداخلي": "Room Service", "التدبير المنزلي": "Room Service",
+        "المرافق العامة": "Room Service", "السنترال والاتصالات": "Telephone and Central",
+        "السنترال": "Telephone and Central", "حمل الحقائب": "Bell Desk",
+        "المغسلة": "Laundry", "تقنية المعلومات": "Information Technology",
+        "علاقات النزلاء": "Guest Relations", "علاقات الضيوف": "Guest Relations",
+        "الحجوزات": "Reservations", "الأمن والسلامة": "Guest Relations",
+        "الامن والسلامة": "Guest Relations", "الخدمات الأخرى": "Guest Relations",
+        "الخدمات الاخرى": "Guest Relations"
     }
     return aliases.get(text, NEEDS_REVIEW)
 
@@ -316,6 +316,38 @@ def load_complaints(client):
 # =====================================================
 def needs_manager_review(complaint):
     return normalize_department(complaint.get("department")) == NEEDS_REVIEW
+
+
+def reclassify_pending_complaints(client, complaints):
+    """Reclassify only unresolved records; preserve manager/manual corrections."""
+    updated = 0
+    errors = []
+    for complaint in complaints:
+        if not needs_manager_review(complaint):
+            continue
+        complaint_id = complaint.get("id")
+        department = classify_department(
+            complaint.get("complaint", ""),
+            complaint.get("language", "Arabic")
+        )
+        if department == NEEDS_REVIEW:
+            continue
+        try:
+            response = (
+                client.table("complaints")
+                .update({
+                    "department": department,
+                    "ai_status": "Completed",
+                    "analysis_error": None
+                })
+                .eq("id", complaint_id)
+                .execute()
+            )
+            if response.data:
+                updated += 1
+        except Exception as error:
+            errors.append(f"{complaint_id}: {error}")
+    return updated, errors
 
 
 # =====================================================
@@ -721,6 +753,23 @@ def dashboard(client):
         st.error("تعذر تحميل الشكاوي من Supabase.")
         st.caption(str(error))
         st.stop()
+
+    # Re-run the improved classifier only for records still awaiting a department.
+    unresolved = sum(1 for item in complaints if needs_manager_review(item))
+    if unresolved:
+        st.info(f"يوجد {unresolved} شكوى لم يُحدد قسمها بعد.")
+        if st.button("إعادة تصنيف الشكاوى غير المصنفة", use_container_width=False):
+            with st.spinner("جارٍ إعادة تصنيف الشكاوى..."):
+                updated_count, reclass_errors = reclassify_pending_complaints(
+                    client, complaints
+                )
+            if updated_count:
+                st.success(f"تم تصنيف {updated_count} شكوى بنجاح.")
+            else:
+                st.warning("لم يتم العثور على شكاوى إضافية يمكن تصنيفها تلقائيًا.")
+            if reclass_errors:
+                st.error(f"تعذر تحديث {len(reclass_errors)} سجل. راجعي إعدادات قاعدة البيانات.")
+            st.rerun()
 
     # OVERVIEW
     st.markdown('<div class="section-heading">نظرة عامة على الشكاوي</div>', unsafe_allow_html=True)
