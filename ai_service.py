@@ -103,7 +103,8 @@ def _count_hits(text, phrases):
 # ---------------------------------------------------------------------
 # HIGH-PRIORITY ROUTING TERMS
 # A named department by itself is an explicit routing request.
-# ---------------------------------------------------------------------
+#
+---------------------------------------------------------------------
 DEPARTMENT_NAMES = {
     "Food and Beverage": [
         "food and beverage", "food beverage", "f and b", "f&b",
@@ -168,6 +169,7 @@ DEPARTMENT_NAMES = {
         "خدمات اخرى", "قسم الخدمات الاخرى"
     ],
 }
+
 # Weighted phrase groups: highly distinctive terms carry the greatest weight.
 # Each section deliberately includes room items, facilities, faults and requests.
 WEIGHTED_TERMS = {
@@ -322,8 +324,6 @@ BATHROOM_CLEANLINESS = [
     "صابون ناشف", "اثار صابون", "بصمات", "غبار", "dirty", "unclean",
     "needs cleaning", "hair", "stains", "mold", "mould", "soap residue"
 ]
-
-
 def _bathroom_route(text):
     if not contains(text, BATHROOM_OBJECTS):
         return None
@@ -356,7 +356,8 @@ def _special_route(text):
 
     if _public_area(text):
         return "Public Areas"
-        # Specific service-channel phrases have priority over generic objects.
+
+    # Specific service-channel phrases have priority over generic objects.
     if contains(text, [
         "خدمه الغرف", "طلب للغرفه", "طلبات الغرفه", "توصيل للغرفه",
         "in room dining", "room service", "deliver to my room",
@@ -1127,24 +1128,31 @@ def get_department_scores(complaint):
         return scores
 
     named = _department_name_route(text)
-    if named:
+    if named in scores:
         scores[named] += 200
 
-    # Score every distinct dictionary hit with a stronger cumulative signal.
+    # Ignore legacy dictionary entries for departments removed by management.
+    # Their complaints are routed by classify_department's compatibility rules.
     for department, terms in DEPARTMENT_TERMS.items():
+        if department not in scores:
+            continue
         hits = _count_hits(text, terms)
         if hits:
             scores[department] += min(hits * 18, 180)
 
-    # Original weighted terms remain active.
+    # Original weighted terms remain active for currently approved departments.
     for department, groups in WEIGHTED_TERMS.items():
+        if department not in scores:
+            continue
         for weight, phrases in groups.items():
             hits = _count_hits(text, phrases)
             if hits:
                 scores[department] += min(weight + (hits - 1) * 14, weight + 56)
 
-    # Compositional object + issue matching.
+    # Compositional object + issue matching, excluding removed departments.
     for department, data in OBJECT_CONTEXTS.items():
+        if department not in scores:
+            continue
         if contains(text, data["objects"]) and contains(text, data["issues"]):
             scores[department] += 125
 
