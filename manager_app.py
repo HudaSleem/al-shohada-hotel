@@ -366,6 +366,61 @@ div[data-testid="stMetric"] {
     color: #FFFFFF !important;
     -webkit-text-fill-color: #FFFFFF !important;
 }
+/* FIX: FORCE DARK TEXT EVERYWHERE IN LIGHT & DARK MODE */
+
+:root {
+    --text-color: #18324B !important;
+    --secondary-text-color: #18324B !important;
+    --background-color: #F0F0F0 !important;
+    --secondary-background-color: #FFFFFF !important;
+}
+
+/* All text inside the main page */
+[data-testid="stAppViewContainer"] .main .block-container,
+[data-testid="stAppViewContainer"] .main .block-container *:not(button):not(svg):not(path):not(img) {
+    color: #18324B !important;
+    -webkit-text-fill-color: #18324B !important;
+}
+
+/* Streamlit text elements */
+[data-testid="stText"],
+[data-testid="stMarkdownContainer"],
+[data-testid="stCaptionContainer"],
+[data-testid="stMarkdownContainer"] *,
+.stMarkdown *,
+.stText,
+.stCaption {
+    color: #18324B !important;
+    -webkit-text-fill-color: #18324B !important;
+}
+
+/* Inputs and dropdowns */
+[data-testid="stTextInput"] input,
+[data-testid="stTextArea"] textarea,
+[data-testid="stSelectbox"] *,
+[data-baseweb="select"] *,
+[role="listbox"] *,
+[role="option"] {
+    color: #18324B !important;
+    -webkit-text-fill-color: #18324B !important;
+    background-color: #FFFFFF !important;
+}
+
+/* Sidebar stays white */
+[data-testid="stSidebar"],
+[data-testid="stSidebar"] * {
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+}
+
+/* Buttons stay white */
+.stButton button,
+.stDownloadButton button,
+.stButton button *,
+.stDownloadButton button * {
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
