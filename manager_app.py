@@ -545,7 +545,6 @@ def clickable_full_image_html(image_data, max_width=420):
         return (
             '<div style="text-align:right;direction:rtl;">'
             f'<a href="{source}" target="_blank" rel="noopener" '
-            'title="اضغط لفتح الصورة بالحجم الأصلي" '
             'style="display:inline-block;cursor:zoom-in;">'
             f'<img src="{source}" alt="صورة الشكوى" '
             f'style="display:block;max-width:{max_width}px;max-height:420px;'
