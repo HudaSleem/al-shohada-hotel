@@ -623,8 +623,8 @@ def create_excel_report(complaints, client):
             image_url_by_row[excel_row] = get_complaint_image_url(client, complaint.get("image_path"))
 
         export_rows.append({
-            "رقم الشكوى المرجعي": get_value(complaint, "complaint_ref", default=complaint.get("_display_number")),
-            "الرقم التسلسلي": complaint.get("_display_number"),
+            "رقم السجل": complaint.get("_display_number"),
+            "الرقم المرجعي": get_value(complaint, "complaint_ref", default=complaint.get("_display_number")),
             "اسم النزيل": get_value(complaint, "guest_name"),
             "رقم الغرفة": get_value(complaint, "room_number", "room"),
             "رقم الهاتف": get_value(complaint, "mobile"),
@@ -680,7 +680,7 @@ def create_excel_report(complaints, client):
             ws.column_dimensions[column].width = width
 
         for excel_row, image_data in image_data_by_row.items():
-            add_excel_image(ws, image_data, f"I{excel_row}", max_size=(145, 105))
+            add_excel_image(ws, image_data, f"J{excel_row}", max_size=(145, 105))
             ws.row_dimensions[excel_row].height = 86
 
         ws.sheet_view.rightToLeft = True
@@ -845,8 +845,8 @@ def dashboard(client):
             )
             image_url = get_complaint_image_url(client, complaint.get("image_path"))
             table_data.append({
-                "رقم الشكوى المرجعي": get_value(complaint, "complaint_ref", default=complaint.get("_display_number")),
-                "الرقم التسلسلي": complaint.get("_display_number"),
+                "رقم السجل": complaint.get("_display_number"),
+                "الرقم المرجعي": get_value(complaint, "complaint_ref", default=complaint.get("_display_number")),
                 "اسم النزيل": get_value(complaint, "guest_name"),
                 "رقم الغرفة": get_value(complaint, "room_number", "room"),
                 "رقم الهاتف": get_value(complaint, "mobile"),
@@ -1148,10 +1148,10 @@ def dashboard(client):
                 st.write(get_value(complaint, "assigned_employee", default="لم يتم تحديد الموظف"))
 
             with col2:
-                st.write("**رقم الشكوى المرجعي:**")
-                st.write(display_number)
-                st.write("**الرقم التسلسلي:**")
+                st.write("**رقم السجل:**")
                 st.write(complaint.get("_display_number", "غير متوفر"))
+                st.write("**الرقم المرجعي:**")
+                st.write(display_number)
                 st.markdown(
                     f'<div style="color:#18324B !important;'
                     f'background:transparent !important;'
