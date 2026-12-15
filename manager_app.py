@@ -520,6 +520,7 @@ def clickable_full_image_html(image_data, max_width=420):
             'width:auto;height:auto;object-fit:contain;border-radius:12px;'
             'border:1px solid #B18B52;box-shadow:0 3px 12px rgba(0,0,0,.12);">'
             '</a><div style="font-size:13px;color:#8A6A3C;margin-top:7px;">'
+            'اضغط على الصورة لفتحها بالحجم الأصلي</div></div>'
         )
     except Exception:
         return '<span style="color:#888;">تعذر عرض الصورة</span>'
@@ -986,7 +987,28 @@ def dashboard(client):
     else:
         st.info("لا توجد شكاوي تطابق خيارات البحث أو التصفية.")
 
-    # DELETE CURRENT COMPLAINTS - OFFER EXCEL BACKUP FIRST
+    # EXCEL EXPORT - BEFORE DELETE SECTION
+    st.divider()
+    st.markdown('<div class="section-heading">Export Reports | تصدير التقارير</div>', unsafe_allow_html=True)
+
+    if complaints:
+        try:
+            excel_data = create_excel_report(complaints, client)
+            st.download_button(
+                label="تحميل تقرير Excel",
+                data=excel_data,
+                file_name="Al_Shohada_Complaints.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                use_container_width=True
+            )
+        except Exception as error:
+            st.error("تعذر إنشاء ملف Excel.")
+            st.caption(str(error))
+    else:
+        st.info("لا توجد بيانات للتصدير.")
+
+
+    # DELETE CURRENT COMPLAINTS - BELOW EXCEL EXPORT
     st.divider()
     with st.container(border=True):
         st.markdown("""
@@ -1161,25 +1183,6 @@ def dashboard(client):
                 st.info("لا توجد صورة مرفقة لهذه الشكوى.")
 
 
-    # EXCEL EXPORT - LAST SECTION
-    st.divider()
-    st.markdown('<div class="section-heading">Export Reports | تصدير التقارير</div>', unsafe_allow_html=True)
-
-    if complaints:
-        try:
-            excel_data = create_excel_report(complaints, client)
-            st.download_button(
-                label="تحميل تقرير Excel",
-                data=excel_data,
-                file_name="Al_Shohada_Complaints.xlsx",
-                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                use_container_width=True
-            )
-        except Exception as error:
-            st.error("تعذر إنشاء ملف Excel.")
-            st.caption(str(error))
-    else:
-        st.info("لا توجد بيانات للتصدير.")
 
 
 # =====================================================
