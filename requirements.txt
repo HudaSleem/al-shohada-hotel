@@ -1,8 +1,23 @@
+# Used to build the web application and create its user interface.
 streamlit
+
+# Used to organize, manage, and analyze complaint data.
 pandas
+
+# Used to create interactive charts and display data visually.
 plotly
+
+# Used to load environment variables from a .env file.
 python-dotenv
+
+# Used to send HTTP requests and communicate with external services.
 requests
+
+# Used to create and format Excel files, including adding images.
 openpyxl
+
+# Used to connect the application to Supabase and manage stored data.
 supabase
+
+# Used to connect the system to Google's Gemini AI models for complaint analysis and classification.
 google-genai
