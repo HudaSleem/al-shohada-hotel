@@ -221,33 +221,73 @@ div[data-testid="stMetricValue"] {font-size:23px!important;}
     color: #FFFFFF !important;
     -webkit-text-fill-color: #FFFFFF !important;
 }
-/* FINAL OVERRIDE - FORCE NAVY TEXT */
-[data-testid="stAppViewContainer"] main .block-container *:not(button):not(button *):not(svg):not(path) {
+/* ===================================
+   MOBILE METRIC CARDS - CENTER ALIGNMENT
+=================================== */
+
+div[data-testid="stMetric"] {
+    width: 100% !important;
+    max-width: 620px !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+    box-sizing: border-box !important;
+}
+
+@media screen and (max-width: 768px) {
+    [data-testid="stHorizontalBlock"] {
+        align-items: center !important;
+    }
+
+    [data-testid="stHorizontalBlock"] > [data-testid="column"] {
+        align-items: center !important;
+    }
+
+    div[data-testid="stMetric"] {
+        width: 100% !important;
+        max-width: 620px !important;
+        margin: 0 auto !important;
+    }
+}
+
+/* ===================================
+   ALERTS - CLEAR TEXT AND BACKGROUND
+=================================== */
+
+[data-testid="stAlert"] {
+    background: #EAF1F6 !important;
+    border: 1px solid #B8D0E2 !important;
+    border-radius: 12px !important;
+}
+
+[data-testid="stAlert"] p,
+[data-testid="stAlert"] span,
+[data-testid="stAlert"] [data-testid="stMarkdownContainer"] {
     color: #18324B !important;
     -webkit-text-fill-color: #18324B !important;
 }
 
-/* Keep buttons white */
-[data-testid="stAppViewContainer"] main .block-container button,
-[data-testid="stAppViewContainer"] main .block-container button * {
+/* ===================================
+   COMPLAINT DETAILS - NAVY TEXT
+=================================== */
+
+[data-testid="stAppViewContainer"] .main .block-container
+[data-testid="stMarkdownContainer"] p {
+    color: #18324B !important;
+    -webkit-text-fill-color: #18324B !important;
+}
+
+/* ===================================
+   BUTTONS - PRESERVE WHITE TEXT
+=================================== */
+
+.stButton button,
+.stDownloadButton button {
     color: #FFFFFF !important;
     -webkit-text-fill-color: #FFFFFF !important;
 }
 
-/* Keep sidebar white */
+/* SIDEBAR */
 [data-testid="stSidebar"] * {
-    color: #FFFFFF !important;
-    -webkit-text-fill-color: #FFFFFF !important;
-}
-
-/* Keep gold subtitle */
-.hotel-subtitle {
-    color: #B18B52 !important;
-    -webkit-text-fill-color: #B18B52 !important;
-}
-
-/* Keep table header colors */
-.image-gallery th {
     color: #FFFFFF !important;
     -webkit-text-fill-color: #FFFFFF !important;
 }
