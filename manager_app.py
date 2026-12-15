@@ -84,7 +84,7 @@ html, body, [class*="css"], .stApp {font-family:'Tajawal',sans-serif!important;}
 .logo-container {display:flex;justify-content:center;align-items:center;width:100%;margin:25px auto 20px;padding-top:10px;}
 .logo-container img {display:block;width:400px;max-width:95%;height:auto;object-fit:contain;margin:0 auto;}
 .section-heading {color:#18324B;font-size:22px;font-weight:800;margin:12px 0 22px;text-align:center!important;}
-div[data-testid="stMetric"] {background:linear-gradient(145deg,#FFFFFF 0%,#F2F8FD 100%)!important;border:1px solid #B8D0E2!important;border-radius:19px!important;padding:22px 18px!important;min-height:115px;box-shadow:0 5px 16px rgba(24,50,75,.08);min-width:0!important;}
+div[data-testid="stMetric"] {background:linear-gradient(145deg,#FFFFFF 0%,#F2F8FD 100%)!important;border:1px solid #B8D0E2!important;border-radius:19px!important;padding:22px 18px!important;min-height:115px;box-shadow:0 5px 16px rgba(24,50,75,.08);min-width:0!important;width:100%!important;max-width:620px!important;margin-left:auto!important;margin-right:auto!important;box-sizing:border-box!important;}
 div[data-testid="stMetricLabel"] {color:#B18B52!important;font-size:17px!important;font-weight:800!important;}
 div[data-testid="stMetricValue"] {color:#18324B!important;font-size:28px!important;font-weight:800!important;}
 .stButton button,.stDownloadButton button {background:linear-gradient(135deg,#18324B,#254B68)!important;color:white!important;border-radius:12px!important;border:1px solid #B18B52!important;font-family:'Tajawal',sans-serif!important;font-size:15px!important;font-weight:700!important;min-height:45px;}
@@ -98,36 +98,9 @@ hr {border-color:#B8D0E2!important;}
 [data-testid="stMainBlockContainer"],[data-testid="stSidebar"] {direction:rtl!important;}
 [data-testid="stMarkdownContainer"],[data-testid="stCaptionContainer"],[data-testid="stAlert"],[data-testid="stExpander"] {direction:rtl!important;text-align:right!important;}
 [data-testid="stTextInput"] input,[data-testid="stTextArea"] textarea,[data-baseweb="select"] {direction:rtl!important;text-align:right!important;}
-/* Keep all form text readable in BOTH light and dark device themes */
-[data-testid="stTextInput"] input,
-[data-testid="stTextArea"] textarea,
-[data-testid="stNumberInput"] input,
-[data-testid="stDateInput"] input,
-[data-testid="stTimeInput"] input,
-[data-baseweb="select"] > div,
-[data-baseweb="select"] input,
-[data-baseweb="select"] span,
-[data-baseweb="select"] div,
-[role="listbox"],
-[role="option"] {
-    color:#18324B!important;
-    -webkit-text-fill-color:#18324B!important;
-}
-[data-testid="stTextInput"] input,
-[data-testid="stTextArea"] textarea,
-[data-testid="stNumberInput"] input,
-[data-testid="stDateInput"] input,
-[data-testid="stTimeInput"] input,
-[data-baseweb="select"] > div {
-    background-color:#FFFFFF!important;
-    caret-color:#18324B!important;
-}
-[data-testid="stTextInput"] input::placeholder,
-[data-testid="stTextArea"] textarea::placeholder {
-    color:#718096!important;
-    -webkit-text-fill-color:#718096!important;
-    opacity:1!important;
-}
+[data-testid="stTextInput"] input,[data-testid="stTextArea"] textarea,[data-testid="stNumberInput"] input,[data-testid="stDateInput"] input,[data-testid="stTimeInput"] input,[data-baseweb="select"] > div,[data-baseweb="select"] input,[data-baseweb="select"] span,[data-baseweb="select"] div,[role="listbox"],[role="option"] {color:#18324B!important;-webkit-text-fill-color:#18324B!important;}
+[data-testid="stTextInput"] input,[data-testid="stTextArea"] textarea,[data-testid="stNumberInput"] input,[data-testid="stDateInput"] input,[data-testid="stTimeInput"] input,[data-baseweb="select"] > div {background-color:#FFFFFF!important;caret-color:#18324B!important;}
+[data-testid="stTextInput"] input::placeholder,[data-testid="stTextArea"] textarea::placeholder {color:#718096!important;-webkit-text-fill-color:#718096!important;opacity:1!important;}
 [data-testid="stSidebar"] {text-align:right!important;}
 [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] {text-align:right!important;}
 .stats-table-wrap {width:100%;overflow-x:auto;border:1px solid #D9E1E8;border-radius:10px;background:rgba(255,255,255,.78);}
@@ -142,6 +115,13 @@ hr {border-color:#B8D0E2!important;}
 .image-gallery img {width:64px;height:64px;object-fit:cover;border-radius:9px;border:1px solid #B18B52;}
 @keyframes fadeInUp {from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
 header[data-testid="stHeader"],[data-testid="stToolbar"],[data-testid="stDecoration"],#MainMenu,footer,[data-testid="stStatusWidget"],.viewerBadge_container__1QSob,.stDeployButton {display:none!important;}
+[data-testid="stAppViewContainer"] .main .block-container,[data-testid="stAppViewContainer"] .main .block-container *:not(button):not(svg):not(path):not(img) {color:#18324B!important;-webkit-text-fill-color:#18324B!important;}
+[data-testid="stAlert"],[data-testid="stAlert"] > div,div[role="alert"] {background:transparent!important;border:none!important;box-shadow:none!important;outline:none!important;}
+[data-testid="stAlert"] p,[data-testid="stAlert"] span,[data-testid="stAlert"] div {color:#18324B!important;-webkit-text-fill-color:#18324B!important;font-size:17px!important;font-weight:600!important;}
+[data-testid="stAlert"] svg {display:none!important;}
+[data-testid="stAlert"] {padding:5px 0!important;margin:5px 0!important;}
+.stButton button,.stDownloadButton button,.stButton button *,.stDownloadButton button * {color:#FFFFFF!important;-webkit-text-fill-color:#FFFFFF!important;}
+[data-testid="stSidebar"],[data-testid="stSidebar"] * {color:#FFFFFF!important;-webkit-text-fill-color:#FFFFFF!important;}
 @media screen and (max-width:768px) {
 .block-container {padding:.65rem .65rem 1.5rem!important;}
 .hotel-title {font-size:25px!important;letter-spacing:1px!important;}
@@ -150,9 +130,9 @@ header[data-testid="stHeader"],[data-testid="stToolbar"],[data-testid="stDecorat
 .section-heading {font-size:18px!important;margin:10px 0 15px!important;}
 .logo-container {margin:12px auto!important;padding-top:4px!important;}
 .logo-container img {width:260px!important;max-width:90%!important;}
-[data-testid="stHorizontalBlock"] {display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;gap:10px!important;width:100%!important;direction:ltr!important;}
-[data-testid="stHorizontalBlock"]>[data-testid="column"] {display:block!important;flex:1 1 auto!important;width:100%!important;min-width:100%!important;max-width:100%!important;direction:rtl!important;}
-div[data-testid="stMetric"] {padding:13px 12px!important;min-height:90px!important;border-radius:14px!important;}
+[data-testid="stHorizontalBlock"] {display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;gap:10px!important;width:100%!important;direction:ltr!important;align-items:center!important;}
+[data-testid="stHorizontalBlock"]>[data-testid="column"] {display:block!important;flex:1 1 auto!important;width:100%!important;min-width:100%!important;max-width:100%!important;direction:rtl!important;align-items:center!important;}
+div[data-testid="stMetric"] {padding:13px 12px!important;min-height:90px!important;border-radius:14px!important;width:100%!important;max-width:620px!important;margin:0 auto!important;}
 div[data-testid="stMetricLabel"] {font-size:14px!important;}
 div[data-testid="stMetricValue"] {font-size:23px!important;}
 [data-testid="stVerticalBlockBorderWrapper"] {width:100%!important;max-width:100%!important;min-width:0!important;}
@@ -161,297 +141,6 @@ div[data-testid="stMetricValue"] {font-size:23px!important;}
 .stButton button,.stDownloadButton button {width:100%!important;min-height:46px!important;font-size:14px!important;}
 [data-testid="stTextInput"],[data-testid="stTextArea"],[data-testid="stSelectbox"] {width:100%!important;}
 [data-testid="stSidebar"] {max-width:85vw!important;}
-}
-/* FORCE NAVY TEXT IN BOTH LIGHT AND DARK MODES */
-
-/* Main dashboard text */
-[data-testid="stAppViewContainer"] .main .block-container p,
-[data-testid="stAppViewContainer"] .main .block-container label,
-[data-testid="stAppViewContainer"] .main .block-container [data-testid="stMarkdownContainer"],
-[data-testid="stAppViewContainer"] .main .block-container [data-testid="stCaptionContainer"] {
-    color: #18324B !important;
-    -webkit-text-fill-color: #18324B !important;
-}
-
-/* All input fields */
-[data-testid="stTextInput"] input,
-[data-testid="stTextArea"] textarea,
-[data-testid="stNumberInput"] input,
-[data-testid="stDateInput"] input,
-[data-testid="stTimeInput"] input {
-    color: #18324B !important;
-    -webkit-text-fill-color: #18324B !important;
-    background: #FFFFFF !important;
-    caret-color: #18324B !important;
-}
-
-/* Dropdown selected text and options */
-[data-testid="stSelectbox"] *,
-[data-baseweb="select"] *,
-[data-baseweb="popover"] *,
-[role="listbox"] *,
-[role="option"] {
-    color: #18324B !important;
-    -webkit-text-fill-color: #18324B !important;
-}
-
-/* Placeholder text */
-[data-testid="stTextInput"] input::placeholder,
-[data-testid="stTextArea"] textarea::placeholder {
-    color: #18324B !important;
-    -webkit-text-fill-color: #18324B !important;
-    opacity: 0.65 !important;
-}
-
-/* Complaint details */
-[data-testid="stAppViewContainer"] .main .block-container .stMarkdown p,
-[data-testid="stAppViewContainer"] .main .block-container [data-testid="stText"] {
-    color: #18324B !important;
-}
-
-/* Preserve white buttons */
-.stButton button,
-.stDownloadButton button {
-    color: #FFFFFF !important;
-    -webkit-text-fill-color: #FFFFFF !important;
-}
-
-/* Preserve white sidebar text */
-[data-testid="stSidebar"] * {
-    color: #FFFFFF !important;
-    -webkit-text-fill-color: #FFFFFF !important;
-}
-/* ===================================
-   MOBILE METRIC CARDS - CENTER ALIGNMENT
-=================================== */
-
-div[data-testid="stMetric"] {
-    width: 100% !important;
-    max-width: 620px !important;
-    margin-left: auto !important;
-    margin-right: auto !important;
-    box-sizing: border-box !important;
-}
-
-@media screen and (max-width: 768px) {
-    [data-testid="stHorizontalBlock"] {
-        align-items: center !important;
-    }
-
-    [data-testid="stHorizontalBlock"] > [data-testid="column"] {
-        align-items: center !important;
-    }
-
-    div[data-testid="stMetric"] {
-        width: 100% !important;
-        max-width: 620px !important;
-        margin: 0 auto !important;
-    }
-}
-
-/* ===================================
-   ALERTS - CLEAR TEXT AND BACKGROUND
-=================================== */
-
-[data-testid="stAlert"] {
-    background: #EAF1F6 !important;
-    border: 1px solid #B8D0E2 !important;
-    border-radius: 12px !important;
-}
-
-[data-testid="stAlert"] p,
-[data-testid="stAlert"] span,
-[data-testid="stAlert"] [data-testid="stMarkdownContainer"] {
-    color: #18324B !important;
-    -webkit-text-fill-color: #18324B !important;
-}
-
-/* ===================================
-   COMPLAINT DETAILS - NAVY TEXT
-=================================== */
-
-[data-testid="stAppViewContainer"] .main .block-container
-[data-testid="stMarkdownContainer"] p {
-    color: #18324B !important;
-    -webkit-text-fill-color: #18324B !important;
-}
-
-/* ===================================
-   BUTTONS - PRESERVE WHITE TEXT
-=================================== */
-
-.stButton button,
-.stDownloadButton button {
-    color: #FFFFFF !important;
-    -webkit-text-fill-color: #FFFFFF !important;
-}
-
-/* SIDEBAR */
-[data-testid="stSidebar"] * {
-    color: #FFFFFF !important;
-    -webkit-text-fill-color: #FFFFFF !important;
-}
-/* =========================================
-   FORCE READABLE TEXT IN LIGHT & DARK MODE
-========================================= */
-
-/* Main page text */
-[data-testid="stAppViewContainer"] .main,
-[data-testid="stAppViewContainer"] .main p,
-[data-testid="stAppViewContainer"] .main label,
-[data-testid="stAppViewContainer"] .main span,
-[data-testid="stAppViewContainer"] .main h1,
-[data-testid="stAppViewContainer"] .main h2,
-[data-testid="stAppViewContainer"] .main h3,
-[data-testid="stAppViewContainer"] .main [data-testid="stMarkdownContainer"] {
-    color: #18324B !important;
-    -webkit-text-fill-color: #18324B !important;
-}
-
-/* Input fields */
-[data-testid="stTextInput"] input,
-[data-testid="stTextArea"] textarea,
-[data-testid="stNumberInput"] input,
-[data-testid="stDateInput"] input,
-[data-testid="stTimeInput"] input {
-    background-color: #FFFFFF !important;
-    color: #18324B !important;
-    -webkit-text-fill-color: #18324B !important;
-    caret-color: #18324B !important;
-}
-
-/* Select boxes */
-[data-testid="stSelectbox"] div,
-[data-testid="stSelectbox"] span,
-[data-baseweb="select"] *,
-[data-baseweb="popover"] *,
-[role="listbox"] *,
-[role="option"] {
-    color: #18324B !important;
-    -webkit-text-fill-color: #18324B !important;
-}
-
-/* Data editor and tables */
-[data-testid="stDataFrame"],
-[data-testid="stDataEditor"] {
-    color: #18324B !important;
-}
-
-/* Alerts */
-[data-testid="stAlert"],
-[data-testid="stAlert"] p,
-[data-testid="stAlert"] span {
-    background-color: #EAF1F6 !important;
-    color: #18324B !important;
-    -webkit-text-fill-color: #18324B !important;
-}
-
-/* Metrics */
-[data-testid="stMetricLabel"],
-[data-testid="stMetricValue"] {
-    color: #18324B !important;
-    -webkit-text-fill-color: #18324B !important;
-}
-
-/* Buttons */
-.stButton button,
-.stDownloadButton button {
-    color: #FFFFFF !important;
-    -webkit-text-fill-color: #FFFFFF !important;
-}
-
-/* Sidebar */
-[data-testid="stSidebar"],
-[data-testid="stSidebar"] * {
-    color: #FFFFFF !important;
-    -webkit-text-fill-color: #FFFFFF !important;
-}
-/* FIX: FORCE DARK TEXT EVERYWHERE IN LIGHT & DARK MODE */
-
-:root {
-    --text-color: #18324B !important;
-    --secondary-text-color: #18324B !important;
-    --background-color: #F0F0F0 !important;
-    --secondary-background-color: #FFFFFF !important;
-}
-
-/* All text inside the main page */
-[data-testid="stAppViewContainer"] .main .block-container,
-[data-testid="stAppViewContainer"] .main .block-container *:not(button):not(svg):not(path):not(img) {
-    color: #18324B !important;
-    -webkit-text-fill-color: #18324B !important;
-}
-
-/* Streamlit text elements */
-[data-testid="stText"],
-[data-testid="stMarkdownContainer"],
-[data-testid="stCaptionContainer"],
-[data-testid="stMarkdownContainer"] *,
-.stMarkdown *,
-.stText,
-.stCaption {
-    color: #18324B !important;
-    -webkit-text-fill-color: #18324B !important;
-}
-
-/* Inputs and dropdowns */
-[data-testid="stTextInput"] input,
-[data-testid="stTextArea"] textarea,
-[data-testid="stSelectbox"] *,
-[data-baseweb="select"] *,
-[role="listbox"] *,
-[role="option"] {
-    color: #18324B !important;
-    -webkit-text-fill-color: #18324B !important;
-    background-color: #FFFFFF !important;
-}
-
-/* Sidebar stays white */
-[data-testid="stSidebar"],
-[data-testid="stSidebar"] * {
-    color: #FFFFFF !important;
-    -webkit-text-fill-color: #FFFFFF !important;
-}
-
-/* Buttons stay white */
-.stButton button,
-.stDownloadButton button,
-.stButton button *,
-.stDownloadButton button * {
-    color: #FFFFFF !important;
-    -webkit-text-fill-color: #FFFFFF !important;
-}
-/* REMOVE COLORED BOXES FROM SUCCESS AND INFO MESSAGES */
-
-[data-testid="stAlert"],
-[data-testid="stAlert"] > div,
-div[role="alert"] {
-    background: transparent !important;
-    background-color: transparent !important;
-    border: none !important;
-    box-shadow: none !important;
-    outline: none !important;
-}
-
-/* Keep alert text clear */
-[data-testid="stAlert"] p,
-[data-testid="stAlert"] span,
-[data-testid="stAlert"] div {
-    color: #18324B !important;
-    -webkit-text-fill-color: #18324B !important;
-    font-size: 17px !important;
-    font-weight: 600 !important;
-}
-
-/* Remove alert icons */
-[data-testid="stAlert"] svg {
-    display: none !important;
-}
-
-/* Remove extra colored padding */
-[data-testid="stAlert"] {
-    padding: 5px 0 !important;
-    margin: 5px 0 !important;
 }
 </style>
 """, unsafe_allow_html=True)
@@ -858,7 +547,6 @@ def add_image_hyperlinks_to_xlsx(xlsx_bytes, image_urls):
                 rel_data = ET.tostring(rel_root, encoding="utf-8", xml_declaration=True)
                 zout.writestr(rel_path, rel_data)
             elif item.filename == "xl/drawings/_rels/drawing1.xml.rels":
-                # Replaced together with drawing1.xml above.
                 continue
             else:
                 zout.writestr(item, data)
@@ -962,7 +650,6 @@ def create_excel_report(complaints, client):
         for column, width in widths.items():
             ws.column_dimensions[column].width = width
 
-        # Embed each complaint photo in its own attachment cell and enlarge the row.
         for excel_row, image_data in image_data_by_row.items():
             add_excel_image(ws, image_data, f"I{excel_row}", max_size=(145, 105))
             ws.row_dimensions[excel_row].height = 86
@@ -978,7 +665,6 @@ def create_excel_report(complaints, client):
 
     buffer.seek(0)
     excel_bytes = buffer.getvalue()
-    # Clicking an embedded picture in Excel opens its original image URL.
     return add_image_hyperlinks_to_xlsx(
         excel_bytes,
         [image_url_by_row[row] for row in sorted(image_data_by_row)]
@@ -1155,9 +841,18 @@ def dashboard(client):
             key="complaints_inline_editor",
             disabled=[
                 column for column in table_df.columns
-                if column not in ("الموظف المسؤول", "ملاحظات المدير")
+                if column not in ("القسم", "الموظف المسؤول", "ملاحظات المدير")
             ],
             column_config={
+                "القسم": st.column_config.SelectboxColumn(
+                    "القسم",
+                    help="يمكنك تغيير القسم المصنف للشكوى مباشرة من الجدول",
+                    options=["بانتظار تحديد القسم"] + [
+                        DEPARTMENT_NAMES[department] for department in DEPARTMENTS
+                    ],
+                    required=True,
+                    width="medium"
+                ),
                 "الموظف المسؤول": st.column_config.TextColumn(
                     "الموظف المسؤول",
                     help="اسم الموظف المسؤول عن متابعة الشكوى",
@@ -1190,17 +885,36 @@ def dashboard(client):
                     if original is None:
                         continue
 
+                    # Save department edits
+                    department_value = row.get("القسم", "")
+                    selected_department_ar = (
+                        "" if pd.isna(department_value)
+                        else str(department_value).strip()
+                    )
+                    old_department_ar = department_arabic(original.get("department"))
+
+                    if selected_department_ar != old_department_ar:
+                        selected_department = normalize_department(selected_department_ar)
+                        if selected_department == NEEDS_REVIEW:
+                            raise ValueError(
+                                f"يرجى اختيار قسم صحيح للشكوى رقم "
+                                f"{original.get('_display_number')}."
+                            )
+                        save_department_correction(client, row_id, selected_department)
+                        saved_count += 1
+
+                    # Save assigned employee
                     employee_value = row.get("الموظف المسؤول", "")
                     employee_name = "" if pd.isna(employee_value) else str(employee_value).strip()
                     old_employee = str(original.get("assigned_employee") or "").strip()
-
-                    notes_value = row.get("ملاحظات المدير", "")
-                    manager_notes = "" if pd.isna(notes_value) else str(notes_value).strip()
-                    old_notes = str(original.get("manager_notes") or "").strip()
-
                     if employee_name != old_employee:
                         save_assigned_employee(client, row_id, employee_name)
                         saved_count += 1
+
+                    # Save manager notes
+                    notes_value = row.get("ملاحظات المدير", "")
+                    manager_notes = "" if pd.isna(notes_value) else str(notes_value).strip()
+                    old_notes = str(original.get("manager_notes") or "").strip()
                     if manager_notes != old_notes:
                         save_manager_notes(client, row_id, manager_notes)
                         saved_count += 1
@@ -1353,13 +1067,13 @@ def dashboard(client):
             with col2:
                 st.write("**رقم الشكوى:**")
                 st.markdown(
-                f'<div style="color:#18324B !important;'
-                f'background:transparent !important;'
-                f'border:none !important;'
-                f'box-shadow:none !important;'
-                f'font-size:18px;font-weight:600;'
-                f'text-align:right;direction:rtl;">{display_number}</div>',
-                unsafe_allow_html=True
+                    f'<div style="color:#18324B !important;'
+                    f'background:transparent !important;'
+                    f'border:none !important;'
+                    f'box-shadow:none !important;'
+                    f'font-size:18px;font-weight:600;'
+                    f'text-align:right;direction:rtl;">{display_number}</div>',
+                    unsafe_allow_html=True
                 )
                 st.write("**التاريخ والوقت:**")
                 st.write(format_datetime(complaint.get("created_at")))
