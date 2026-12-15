@@ -522,7 +522,6 @@ def clickable_thumbnail_html(image_data, width=64):
         safe_src = f"data:{mime};base64,{encoded}"
         return (
             f'<a href="{safe_src}" target="_blank" rel="noopener" '
-            f'title="اضغط لفتح الصورة بالحجم الكامل">'
             f'<img src="{safe_src}" alt="صورة الشكوى" '
             f'style="width:{width}px;height:{width}px;object-fit:cover;'
             'border-radius:9px;border:1px solid #B18B52;cursor:zoom-in;">'
@@ -551,7 +550,6 @@ def clickable_full_image_html(image_data, max_width=420):
             'width:auto;height:auto;object-fit:contain;border-radius:12px;'
             'border:1px solid #B18B52;box-shadow:0 3px 12px rgba(0,0,0,.12);">'
             '</a><div style="font-size:13px;color:#8A6A3C;margin-top:7px;">'
-            'اضغط على الصورة لفتحها بالحجم الأصلي</div></div>'
         )
     except Exception:
         return '<span style="color:#888;">تعذر عرض الصورة</span>'
