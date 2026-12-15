@@ -32,6 +32,7 @@ BUCKET_NAME = "complaint-images"
 SAUDI_TIMEZONE = ZoneInfo("Asia/Riyadh")
 NEEDS_REVIEW = "Needs Review"
 
+# Department names used in the manager page. English names are used in the code, and Arabic names are shown on the page.
 DEPARTMENT_NAMES = {
     "Maintenance": "الصيانة",
     "Reception": "الاستقبال",
@@ -60,10 +61,11 @@ DEPARTMENT_ENGLISH_NAMES = {
 }
 DEPARTMENTS = list(DEPARTMENT_NAMES.keys())
 
+# Arabic names for the classification status.
 CLASSIFICATION_STATUS_NAMES = {
     "Completed": "مكتمل",
     "Needs Review": "بحاجة للمراجعة",
-    # Older manually corrected records are treated as completed classifications.
+    # Old records that were corrected manually are shown as completed.
     "Manual": "مكتمل"
 }
 CLASSIFICATION_STATUS_VALUES = {
@@ -71,6 +73,7 @@ CLASSIFICATION_STATUS_VALUES = {
 }
 
 
+# This function shows the classification status in Arabic.
 def classification_status_arabic(value):
     status = str(value or "Manual").strip()
     return CLASSIFICATION_STATUS_NAMES.get(status, status)
@@ -79,6 +82,8 @@ def classification_status_arabic(value):
 # =====================================================
 # 2. DESIGN - DESKTOP + MOBILE
 # =====================================================
+# These styles add the hotel colors, Tajawal font, and Arabic page direction.
+# They also help the page look good on phones and keep the input text easy to read.
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;600;700;800&display=swap');
@@ -157,6 +162,8 @@ div[data-testid="stMetricValue"] {font-size:23px!important;}
 # =====================================================
 # 3. SUPABASE CONNECTION
 # =====================================================
+# This function connects the manager page to Supabase using the saved settings.
+# If the settings are missing or the connection does not work, it shows an error.
 def get_supabase():
     try:
         return create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_KEY"])
@@ -166,6 +173,8 @@ def get_supabase():
         st.stop()
 
 
+# This function uses the saved tokens to continue the manager session.
+# If the session has expired, it removes the old tokens.
 def get_authenticated_client():
     access_token = st.session_state.get("access_token")
     refresh_token = st.session_state.get("refresh_token")
@@ -184,6 +193,8 @@ def get_authenticated_client():
 # =====================================================
 # 4. LOGO
 # =====================================================
+# This function gets the hotel logo from the project folder and shows it in the center.
+# The dashboard can still open if the logo is not available.
 def show_logo():
     logo_path = BASE_DIR / "logo.png"
     if not logo_path.exists():
@@ -202,6 +213,9 @@ def show_logo():
 # =====================================================
 # 5. DEPARTMENT HELPERS
 # =====================================================
+# This function makes sure department names are written in the same way.
+# It checks Arabic and English names, short names, and old department names.
+# If the department is not clear, it returns Needs Review.
 def normalize_department(value):
     if value is None or not str(value).strip():
         return NEEDS_REVIEW
@@ -219,7 +233,7 @@ def normalize_department(value):
         "laundry": "Laundry", "information technology": "Information Technology",
         "it": "Information Technology", "guest relations": "Guest Relations",
         "guest relation": "Guest Relations", "reservations": "Reservations",
-        # Legacy/removed departments are automatically mapped to the closest active team.
+        # Old department names are linked to the closest active department.
         "housekeeping": "Room Service", "public areas": "Room Service",
         "security": "Guest Relations", "other services": "Guest Relations", "other": "Guest Relations",
         "الصيانة": "Maintenance", "الاستقبال": "Reception",
@@ -237,27 +251,33 @@ def normalize_department(value):
     return aliases.get(text, NEEDS_REVIEW)
 
 
+# This function returns the department name in Arabic.
 def department_arabic(value):
     department = normalize_department(value)
     return "بانتظار تحديد القسم" if department == NEEDS_REVIEW else DEPARTMENT_NAMES.get(department, "الخدمات الأخرى")
 
 
+# This function returns the department name in English.
 def department_english(value):
     department = normalize_department(value)
     return "Needs Review" if department == NEEDS_REVIEW else DEPARTMENT_ENGLISH_NAMES.get(department, "Other Services")
 
 
+# This function returns the Arabic name for the bilingual page.
 def department_bilingual(value):
     department = normalize_department(value)
     return "بانتظار تحديد القسم" if department == NEEDS_REVIEW else department_arabic(department)
 
 
+# This function shows the department name in the selected language.
 def department_for_language(value, language):
     if normalize_department(value) == NEEDS_REVIEW:
         return "بانتظار تحديد القسم" if language in ("Arabic", "العربية") else "Needs Review"
     return department_arabic(value) if language in ("Arabic", "العربية") else department_english(value)
 
 
+# This function gets the first value that is available.
+# This helps when old and new records have different column names.
 def get_value(record, *keys, default=""):
     for key in keys:
         value = record.get(key)
@@ -269,6 +289,8 @@ def get_value(record, *keys, default=""):
 # =====================================================
 # 6. COMPLAINT NUMBERING
 # =====================================================
+# This function sorts the complaints and gives each one a display number.
+# This number is only for display and does not change the ID in Supabase.
 def assign_display_numbers(complaints):
     chronological = sorted(complaints, key=lambda item: int(item.get("id") or 0))
     for number, complaint in enumerate(chronological, start=1):
@@ -280,6 +302,8 @@ def assign_display_numbers(complaints):
 # =====================================================
 # 7. MANAGER AUTHENTICATION
 # =====================================================
+# This function shows the manager login page.
+# It checks the login details and saves the session tokens after login.
 def login_page():
     try:
         email = st.secrets["MANAGER_EMAIL"]
@@ -306,6 +330,7 @@ def login_page():
 # =====================================================
 # 8. LOAD COMPLAINTS
 # =====================================================
+# This function gets the complaints from Supabase, starting with the newest one.
 def load_complaints(client):
     response = client.table("complaints").select("*").order("id", desc=True).execute()
     return response.data or []
@@ -314,10 +339,13 @@ def load_complaints(client):
 # =====================================================
 # 9. DEPARTMENT REVIEW
 # =====================================================
+# This function checks if the department needs to be reviewed by the manager.
 def needs_manager_review(complaint):
     return normalize_department(complaint.get("department")) == NEEDS_REVIEW
 
 
+# This function tries to classify complaints again when needed.
+# It keeps the changes made by the manager and does not replace them.
 def reclassify_pending_complaints(client, complaints):
     """Reclassify only unresolved records; preserve manager/manual corrections."""
     updated = 0
@@ -353,6 +381,8 @@ def reclassify_pending_complaints(client, complaints):
 # =====================================================
 # 10. SAVE MANAGER CHANGES
 # =====================================================
+# This function saves the department chosen by the manager.
+# It also updates the classification status after the department is corrected.
 def save_department_correction(client, complaint_id, selected_department):
     if selected_department not in DEPARTMENTS:
         raise ValueError("يرجى اختيار قسم صحيح من القائمة.")
@@ -366,6 +396,7 @@ def save_department_correction(client, complaint_id, selected_department):
     return True
 
 
+# This function saves the employee assigned to the complaint.
 def save_assigned_employee(client, complaint_id, employee_name):
     employee_name = str(employee_name or "").strip()
     response = client.table("complaints").update({
@@ -376,6 +407,7 @@ def save_assigned_employee(client, complaint_id, employee_name):
     return True
 
 
+# This function saves the manager notes.
 def save_manager_notes(client, complaint_id, notes):
     notes = str(notes or "").strip()
     response = client.table("complaints").update({
@@ -386,6 +418,7 @@ def save_manager_notes(client, complaint_id, notes):
     return True
 
 
+# This function saves the classification status if the value is allowed.
 def save_classification_status(client, complaint_id, status):
     allowed_statuses = ("Completed", "Needs Review")
     status = str(status or "").strip()
@@ -402,6 +435,8 @@ def save_classification_status(client, complaint_id, status):
 # =====================================================
 # 11. DELETE ALL CURRENT COMPLAINTS
 # =====================================================
+# This function deletes all complaints from the table.
+# It checks that the table is empty and then returns the number of deleted complaints.
 def delete_all_complaints(client):
     current_records = (
         client.table("complaints").select("id").order("id", desc=True).execute()
@@ -423,6 +458,8 @@ def delete_all_complaints(client):
 # =====================================================
 # 12. DATE FORMAT
 # =====================================================
+# This function changes the saved date to Saudi time
+# and displays it in an easy-to-read format.
 def format_datetime(value):
     if not value:
         return "غير متوفر"
@@ -438,6 +475,8 @@ def format_datetime(value):
 # =====================================================
 # 13. IMAGE LOADING
 # =====================================================
+# This function cleans the image path and removes the bucket name if it is included.
+# This makes the path ready to use with Supabase Storage.
 def clean_image_path(image_path):
     path = str(image_path or "").strip()
     if not path:
@@ -449,12 +488,15 @@ def clean_image_path(image_path):
 
 
 @st.cache_data(show_spinner=False, ttl=300, max_entries=500)
+# This function downloads an image and saves it in cache to avoid downloading it again.
 def _download_public_image(url):
     response = requests.get(url, timeout=20)
     response.raise_for_status()
     return response.content
 
 
+# This function gets the complaint image from its URL or Supabase Storage.
+# It prepares the image so it can be shown on the page or added to Excel.
 def get_complaint_image(client, image_path):
     if not image_path:
         return None
@@ -475,6 +517,8 @@ def get_complaint_image(client, image_path):
         return None
 
 
+# This function creates a temporary link for an image in Supabase
+# or uses the link directly if it is already a web URL.
 def get_complaint_image_url(client, image_path):
     """Return a short-lived URL suitable for Streamlit's ImageColumn."""
     if not image_path:
@@ -494,6 +538,7 @@ def get_complaint_image_url(client, image_path):
         return ""
 
 
+# This function makes a small image to show in the complaints table.
 def image_thumbnail_bytes(image_data, size=(100, 100)):
     """Return a compact JPEG thumbnail as bytes."""
     try:
@@ -507,6 +552,7 @@ def image_thumbnail_bytes(image_data, size=(100, 100)):
         return None
 
 
+# This function makes the small image clickable to open the full image.
 def clickable_thumbnail_html(image_data, width=64):
     """Thumbnail opens the original image in a new browser tab."""
     if not image_data:
@@ -522,6 +568,7 @@ def clickable_thumbnail_html(image_data, width=64):
         safe_src = f"data:{mime};base64,{encoded}"
         return (
             f'<a href="{safe_src}" target="_blank" rel="noopener" '
+            f'title="اضغط لفتح الصورة بالحجم الكامل">'
             f'<img src="{safe_src}" alt="صورة الشكوى" '
             f'style="width:{width}px;height:{width}px;object-fit:cover;'
             'border-radius:9px;border:1px solid #B18B52;cursor:zoom-in;">'
@@ -531,6 +578,7 @@ def clickable_thumbnail_html(image_data, width=64):
         return '<span style="color:#888;">تعذر عرض الصورة</span>'
 
 
+# This function shows a larger image in the complaint details.
 def clickable_full_image_html(image_data, max_width=420):
     """Show a preview that opens the original image in a separate browser tab."""
     if not image_data:
@@ -544,17 +592,21 @@ def clickable_full_image_html(image_data, max_width=420):
         return (
             '<div style="text-align:right;direction:rtl;">'
             f'<a href="{source}" target="_blank" rel="noopener" '
+            'title="اضغط لفتح الصورة بالحجم الأصلي" '
             'style="display:inline-block;cursor:zoom-in;">'
             f'<img src="{source}" alt="صورة الشكوى" '
             f'style="display:block;max-width:{max_width}px;max-height:420px;'
             'width:auto;height:auto;object-fit:contain;border-radius:12px;'
             'border:1px solid #B18B52;box-shadow:0 3px 12px rgba(0,0,0,.12);">'
             '</a><div style="font-size:13px;color:#8A6A3C;margin-top:7px;">'
+            'اضغط على الصورة لفتحها بالحجم الأصلي</div></div>'
         )
     except Exception:
         return '<span style="color:#888;">تعذر عرض الصورة</span>'
 
 
+# This function adds links to the images inside the Excel file.
+# This is needed because an XLSX file contains several files inside it.
 def add_image_hyperlinks_to_xlsx(xlsx_bytes, image_urls):
     """Attach external hyperlinks to embedded Excel pictures so clicking opens originals."""
     if not image_urls:
@@ -612,6 +664,8 @@ def add_image_hyperlinks_to_xlsx(xlsx_bytes, image_urls):
     return output.getvalue()
 
 
+# This function resizes an image and adds it to an Excel cell.
+# It returns True if the image is added successfully.
 def add_excel_image(ws, image_data, cell_reference, max_size=(78, 78)):
     """Embed an image in an Excel cell while preserving the source bytes."""
     if not image_data:
@@ -636,6 +690,9 @@ def add_excel_image(ws, image_data, cell_reference, max_size=(78, 78)):
 # =====================================================
 # 14. EXCEL EXPORT
 # =====================================================
+# This function creates an Excel file for the complaints.
+# The file includes guest details, complaints, departments, status, employees, and notes.
+# It also adds small images that can be clicked to open the original ones.
 def create_excel_report(complaints, client):
     export_rows = []
     image_data_by_row = {}
@@ -732,6 +789,9 @@ def create_excel_report(complaints, client):
 # =====================================================
 # 15. DASHBOARD
 # =====================================================
+# This is the main page that the manager sees after login.
+# It shows complaint statistics and a table where the manager can search, filter, and edit.
+# It also includes Excel download, complaint deletion, and complaint details.
 def dashboard(client):
     show_logo()
     st.markdown('<div class="hotel-title">AL SHOHADA HOTEL</div>', unsafe_allow_html=True)
@@ -751,6 +811,7 @@ def dashboard(client):
         st.caption(str(error))
         st.stop()
 
+    # This part shows the complaint numbers and department statistics.
     # OVERVIEW
     st.markdown('<div class="section-heading">نظرة عامة على الشكاوي</div>', unsafe_allow_html=True)
     total = len(complaints)
@@ -817,6 +878,7 @@ def dashboard(client):
 
     st.divider()
 
+    # This section handles searching and filtering, then prepares the data for the table.
     # COMPLAINT RECORDS
     st.markdown('<div class="section-heading">سجل الشكاوي</div>', unsafe_allow_html=True)
     search = st.text_input(
@@ -892,8 +954,8 @@ def dashboard(client):
         table_df = pd.DataFrame(table_data, index=[item.get("id") for item in filtered])
         table_df.index.name = "_database_id"
 
-        # Shade every unresolved complaint row in neutral grey so it stands out
-        # inside the same records table without a separate warning/button section.
+        # Rows that still need review are shown in grey
+        # so the manager can notice them in the same table.
         pending_row_ids = {
             str(item.get("id")) for item in filtered if needs_manager_review(item)
         }
@@ -967,7 +1029,7 @@ def dashboard(client):
                     if original is None:
                         continue
 
-                    # Save department edits
+                    # Save the selected department.
                     department_value = row.get("القسم", "")
                     selected_department_ar = (
                         "" if pd.isna(department_value)
@@ -985,7 +1047,7 @@ def dashboard(client):
                         save_department_correction(client, row_id, selected_department)
                         saved_count += 1
 
-                    # Save classification status
+                    # Save the classification status.
                     status_value = row.get("حالة التصنيف", "")
                     classification_status_ar = (
                         "" if pd.isna(status_value)
@@ -1010,7 +1072,7 @@ def dashboard(client):
                         )
                         saved_count += 1
 
-                    # Save assigned employee
+                    # Save the assigned employee.
                     employee_value = row.get("الموظف الذي باشر الحالة", "")
                     employee_name = "" if pd.isna(employee_value) else str(employee_value).strip()
                     old_employee = str(original.get("assigned_employee") or "").strip()
@@ -1018,7 +1080,7 @@ def dashboard(client):
                         save_assigned_employee(client, row_id, employee_name)
                         saved_count += 1
 
-                    # Save manager notes
+                    # Save the manager notes.
                     notes_value = row.get("ملاحظات المدير", "")
                     manager_notes = "" if pd.isna(notes_value) else str(notes_value).strip()
                     old_notes = str(original.get("manager_notes") or "").strip()
@@ -1034,6 +1096,7 @@ def dashboard(client):
     else:
         st.info("لا توجد شكاوي تطابق خيارات البحث أو التصفية.")
 
+    # This part lets the manager download the complaints in an Excel file with images.
     # EXCEL EXPORT - BEFORE DELETE SECTION
     st.divider()
     st.markdown('<div class="section-heading">Export Reports | تصدير التقارير</div>', unsafe_allow_html=True)
@@ -1156,6 +1219,7 @@ def dashboard(client):
                         st.session_state["delete_backup_choice"] = None
                         st.rerun()
 
+    # This part shows the selected complaint, guest details, and attached image.
     # COMPLAINT DETAILS
     if filtered:
         st.divider()
@@ -1235,6 +1299,8 @@ def dashboard(client):
 
 # =====================================================
 # 16. RUN APPLICATION
+# The app starts here and checks if the manager is logged in.
+# If not, it shows the login page.
 # =====================================================
 if not st.session_state.get("access_token") or not st.session_state.get("refresh_token"):
     authenticated_client = login_page()
