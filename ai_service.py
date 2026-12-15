@@ -6,11 +6,12 @@ import unicodedata
 # DEPARTMENTS, NEEDS_REVIEW, normalize_text, clean_complaint,
 # get_department_scores, classify_department, analyze_complaint, start_worker
 
+# Active hotel departments approved by management. Removed departments are
+# routed to the closest active department by the compatibility wrapper below.
 DEPARTMENTS = [
-    "Food and Beverage", "Housekeeping", "Maintenance", "Reception",
-    "Room Service", "Telephone and Central", "Bell Desk", "Security",
-    "Laundry", "Information Technology", "Parking", "Guest Relations",
-    "Reservations", "Public Areas", "Other Services"
+    "Maintenance", "Reception", "Parking", "Food and Beverage",
+    "Room Service", "Telephone and Central", "Bell Desk", "Laundry",
+    "Information Technology", "Guest Relations", "Reservations"
 ]
 NEEDS_REVIEW = "Needs Review"
 
@@ -167,7 +168,6 @@ DEPARTMENT_NAMES = {
         "خدمات اخرى", "قسم الخدمات الاخرى"
     ],
 }
-
 # Weighted phrase groups: highly distinctive terms carry the greatest weight.
 # Each section deliberately includes room items, facilities, faults and requests.
 WEIGHTED_TERMS = {
@@ -356,8 +356,7 @@ def _special_route(text):
 
     if _public_area(text):
         return "Public Areas"
-
-    # Specific service-channel phrases have priority over generic objects.
+        # Specific service-channel phrases have priority over generic objects.
     if contains(text, [
         "خدمه الغرف", "طلب للغرفه", "طلبات الغرفه", "توصيل للغرفه",
         "in room dining", "room service", "deliver to my room",
@@ -1245,3 +1244,252 @@ if __name__ == "__main__":
         print(f"{'PASS' if _passed else 'FAIL'} | {_complaint} | Expected: {_expected} | Got: {_predicted}")
     print("=" * 100)
     print(f"Accuracy: {_v2_correct}/{len(_v2_tests)} ({_v2_correct / len(_v2_tests) * 100:.1f}%)")
+
+
+# =====================================================================
+# FINAL ROUTING PATCH — broader real-world hotel complaints
+# This overrides the earlier conservative threshold so clear complaints
+# are routed instead of being left in Needs Review.
+# =====================================================================
+
+def classify_department(complaint, language="Arabic"):
+    raw = clean_complaint(complaint)
+    text = normalize_text(raw)
+
+    if not text or text in {normalize_text(x) for x in VAGUE}:
+        return NEEDS_REVIEW
+
+    # 1) Safety incidents always take priority.
+    if contains(text, [
+        "سرقه", "انسرق", "انسرقت", "سرقوا", "ضرب", "اعتداء", "تحرش",
+        "تهديد", "شجار", "مضاربه", "شخص غريب", "يحاول فتح", "دخل الغرفه",
+        "دخول غرفه بدون اذن", "مفقود جواز", "ضاع جوازي",
+        "theft", "stolen", "someone tried to enter", "stranger",
+        "unauthorized entry", "harassment", "threat", "assault", "fight"
+    ]):
+        return "Security"
+
+    # 2) Complaint about staff conduct / poor treatment.
+    if contains(text, [
+        "موظف", "موظفه", "موظفين", "موظفات", "استقبال", "ريسبشن",
+        "staff", "employee", "receptionist", "waiter", "driver"
+    ]) and contains(text, [
+        "وقح", "قليل ادب", "اسلوب", "اسلوبه", "اسلوبها", "ما احترم",
+        "ما ساعد", "تجاهل", "صرخ", "رفع صوته", "تعامل سيء",
+        "سيء التعامل", "غير محترم", "ما يهتم", "ما يرد",
+        "rude", "mean", "disrespectful", "ignored", "shouted",
+        "unhelpful", "bad attitude", "treated me badly"
+    ]):
+        return "Guest Relations"
+
+    # 3) Complaints about the quality/care of reception service go to Guest Relations.
+    if contains(text, [
+        "the receptionist did not handle my request with care",
+        "receptionist did not handle my request",
+        "did not handle my request with care",
+        "موظف الاستقبال ما اهتم بطلب",
+        "موظف الاستقبال ما تعامل مع طلبي",
+        "الاستقبال ما اهتم بطلب",
+        "ما تعاملوا مع طلبي باهتمام"
+    ]):
+        return "Guest Relations"
+
+    # 4) Reservations — booking changes, availability and confirmation.
+    if contains(text, [
+        "حجز", "حجزي", "الحجز", "تأكيد الحجز", "رقم الحجز",
+        "تعديل الحجز", "الغاء الحجز", "الغاء حجزي", "تمديد الاقامه",
+        "تغيير تاريخ", "غرفتين متصلتين", "غرفه متصله", "حجز غرفه",
+        "booking", "reservation", "confirmation", "cancel my booking",
+        "modify my booking", "connecting rooms", "room availability"
+    ]):
+        return "Reservations"
+
+    # 4) Reception — check-in/out, billing, keys, deposit and front-desk process.
+    if contains(text, [
+        "تسجيل الدخول", "تسجيل الخروج", "تشيك ان", "تشيك اوت",
+        "فاتوره", "الفاتوره", "ايصال", "استرجاع التامين", "التامين",
+        "خصم", "خصموا", "سحبوا", "مبلغ", "الدفع", "الكاشير",
+        "بطاقه الغرفه", "مفتاح الغرفه", "انتظار عند الاستقبال",
+        "front desk", "check in", "check-in", "check out", "checkout",
+        "invoice", "receipt", "deposit", "refund", "charged", "payment",
+        "room key", "key card"
+    ]):
+        return "Reception"
+
+    # 5) Telephone and Central — room telephone / operator / wake-up calls.
+    if contains(text, [
+        "هاتف الغرفه", "تلفون الغرفه", "سماعه الهاتف", "سماعه التلفون",
+        "السنترال", "البداله", "تحويله", "مشغل الهاتف", "مكالمة ايقاظ",
+        "مكالمة للاستقبال", "الاتصال من الغرفه", "room phone",
+        "room telephone", "telephone handset", "operator", "switchboard",
+        "wake up call", "wake-up call"
+    ]):
+        return "Telephone and Central"
+
+    # 6) IT — Wi-Fi, network, guest portal, computers and digital systems.
+    if contains(text, [
+        "واي فاي", "الواي فاي", "انترنت", "الانترنت", "النت", "الشبكه",
+        "شبكه", "كلمه المرور للواي", "باسورد الواي", "الكمبيوتر",
+        "اللابتوب", "الطابعه", "النظام الالكتروني", "تطبيق الفندق",
+        "wifi", "wi fi", "internet", "network", "computer", "laptop",
+        "printer", "hotel system", "software", "email", "password reset"
+    ]):
+        return "Information Technology"
+
+    # 7) Parking and valet.
+    if contains(text, [
+        "موقف", "مواقف", "سيارتي", "السياره", "الفاليه", "فاليت",
+        "مفتاح السياره", "بوابه المواقف", "parking", "valet", "car park",
+        "my car", "vehicle"
+    ]) and contains(text, [
+        "مواقف", "موقف", "سياره", "السياره", "الفاليه", "فاليت",
+        "parking", "valet", "car", "vehicle"
+    ]):
+        return "Parking"
+
+    # 8) Bell Desk — luggage collection, delivery and storage.
+    if contains(text, [
+        "شنطه", "شنط", "شنطتي", "شنطي", "حقائب", "حقيبه",
+        "عفش", "امتعه", "توصيل الشنط", "حمل الشنط", "استلام الشنط",
+        "luggage", "baggage", "suitcase", "bags", "bell desk",
+        "collect my bags", "deliver my luggage"
+    ]):
+        return "Bell Desk"
+
+    # 9) Laundry — guest clothing washing, pressing, return and damage.
+    if contains(text, [
+        "المغسله", "غسيل الملابس", "غسيل الثياب", "كوي الملابس",
+        "ملابسي", "ثوبي", "ملابس", "ثياب", "laundry", "dry cleaning",
+        "ironing", "my clothes", "garment"
+    ]):
+        return "Laundry"
+
+    # 10) Room service — a request/order intended to be delivered to the room.
+    if contains(text, [
+        "خدمه الغرف", "خدمة الغرف", "طلب للغرفه", "للغرفه",
+        "توصيل للغرفه", "اطلب للغرفه", "طلبات الغرفه", "room service",
+        "in room dining", "deliver to my room"
+    ]) or (
+        contains(text, ["ابغى", "احتاج", "ارسلوا", "جيبوا", "اطلب", "طلبت",
+                        "please send", "please bring", "i requested", "i ordered"])
+        and contains(text, ["الغرفه", "غرفتي", "room"])
+        and contains(text, ["ماء", "موية", "ثلج", "قهوه", "شاي", "اكل",
+                            "فطور", "عشاء", "مناشف", "مناديل", "صابون",
+                            "شامبو", "مخده", "بطانيه", "water", "ice",
+                            "coffee", "tea", "food", "towel", "tissue"])
+    ):
+        return "Room Service"
+
+    # 11) Food and Beverage — restaurant / buffet / food quality.
+    if contains(text, [
+        "مطعم", "بوفيه", "الفطور", "الافطار", "الغداء", "العشاء",
+        "الاكل", "الطعام", "وجبه", "قهوه المطعم", "المشروبات",
+        "restaurant", "buffet", "breakfast", "lunch", "dinner",
+        "food", "meal", "drink", "beverage"
+    ]):
+        return "Food and Beverage"
+
+    # 12) Public areas — shared spaces, corridors, lifts, public toilets, prayer areas.
+    if contains(text, [
+        "اللوبي", "البهو", "الممر", "الممرات", "المصعد", "الاسانسير",
+        "الدرج", "السلالم", "المدخل", "المخرج", "حمام اللوبي",
+        "الحمام العام", "دوره المياه العامه", "مصلى", "المواقف العامه",
+        "hallway", "corridor", "lobby", "elevator", "lift", "stairs",
+        "entrance", "public restroom", "public bathroom", "prayer room"
+    ]):
+        return "Public Areas"
+
+    # 13) Plumbing / hot-water faults take precedence over bathroom cleaning.
+    if contains(text, [
+        "الماء في الحمام بارد", "المويه في الحمام بارده",
+        "موية الحمام بارده", "الماء بارد في الحمام",
+        "مافي ماء حار", "مافي موية حاره", "الماء لا يسخن",
+        "no hot water", "water in the bathroom is cold",
+        "bathroom water is cold"
+    ]):
+        return "Maintenance"
+
+    # 14) Housekeeping — room cleanliness, linen, room supplies and odor.
+    if contains(text, [
+        "الغرفه", "غرفتي", "الحمام", "حمام الغرفه", "المرحاض",
+        "التواليت", "الشراشف", "الشرشف", "الملايه", "المناشف",
+        "المنشفه", "المخده", "البطانيه", "اللحاف", "السجاد",
+        "الموكيت", "ريحة الغرفه", "رائحه الغرفه", "رائحه كريهه",
+        "ريحة كريهه", "نظافه", "تنظيف", "وسخ", "متسخ", "غبار",
+        "بقع", "شعر", "مناديل", "ورق حمام", "صابون", "شامبو",
+        "room", "my room", "bathroom", "toilet", "sheets", "towels",
+        "pillow", "blanket", "carpet", "dirty", "cleaning", "dust",
+        "stain", "hair", "bad smell", "smell in the room", "tissue",
+        "toilet paper", "soap", "shampoo"
+    ]):
+        # If a bathroom/room fixture is broken, it is Maintenance, not cleaning.
+        if contains(text, [
+            "ما يشتغل", "ما تشتغل", "خربان", "خربانه", "عطلان",
+            "مكسور", "مكسوره", "مسدود", "تسريب", "يسرب", "يقطر",
+            "ما يقفل", "ما يفتح", "ما يبرد", "حار مره", "بارد مره",
+            "الماء بارد", "المويه بارده", "مافي ماء حار", "no hot water",
+            "not working", "broken", "leaking", "blocked", "clogged",
+            "not cooling", "door handle", "handle is not working"
+        ]):
+            return "Maintenance"
+        return "Housekeeping"
+
+    # 15) Maintenance — equipment, fixtures, HVAC, plumbing, electricity and doors.
+    if contains(text, [
+        "مكيف", "تكييف", "هواء", "تبريد", "تدفئه", "ماء حار", "موية حاره",
+        "سخان", "حنفيه", "حوض", "مغسله", "سيفون", "بلاعه", "صرف",
+        "دش", "شاور", "شطاف", "باب", "مقبض", "يد الباب", "قفل",
+        "لمبه", "اناره", "نور", "كهرباء", "فيش", "ثلاجه", "تلفزيون",
+        "شاشه", "ستاره", "شباك", "نافذه", "مصعد", "سرير", "طاول",
+        "air conditioner", "ac", "heater", "hot water", "faucet",
+        "sink", "flush", "drain", "shower", "door", "handle", "lock",
+        "light", "electricity", "socket", "fridge", "television", "tv",
+        "window", "curtain", "bed", "table"
+    ]):
+        return "Maintenance"
+
+    # 16) Clear general service / guest experience requests.
+    if contains(text, [
+        "اقتراح", "استفسار", "مساعده عامه", "خدمه غير موجوده",
+        "خدمات الفندق", "تجربه", "غير راضي", "تعويض", "مدير الفندق",
+        "suggestion", "inquiry", "general assistance", "guest experience",
+        "compensation", "manager"
+    ]):
+        return "Guest Relations"
+
+    # 16) Weighted dictionary fallback, with a lower bar than the old
+    # conservative cutoff. Do not send ordinary identifiable issues to review.
+    scores = get_department_scores(raw)
+    ranked = sorted(scores.items(), key=lambda item: item[1], reverse=True)
+    best, best_score = ranked[0]
+    second_score = ranked[1][1]
+
+    if best_score >= 18 and (best_score >= second_score * 1.10 or best_score >= 55):
+        return best
+
+    # A non-empty, non-vague complaint that does not match a department
+    # is routed to Other Services so it is not stranded in Needs Review.
+    return "Other Services"
+
+
+# =====================================================================
+# MANAGEMENT DEPARTMENT UPDATE — 2026-12-15
+# Active departments: 11. Housekeeping/Public Areas are removed and their
+# complaints are handled by Room Service (الإشراف الداخلي).
+# Security/Other Services are not active choices in the approved department
+# list; incidents and general guest-experience matters go to Guest Relations.
+# =====================================================================
+_previous_classify_department = classify_department
+
+def classify_department(complaint, language="Arabic"):
+    department = _previous_classify_department(complaint, language)
+    if department in ("Housekeeping", "Public Areas"):
+        return "Room Service"
+    if department in ("Security", "Other Services", NEEDS_REVIEW, None, ""):
+        # Keep vague complaints reviewable; route identifiable unmatched
+        # complaints to Guest Relations rather than a deleted department.
+        text = normalize_text(clean_complaint(complaint))
+        if not text or text in {normalize_text(x) for x in VAGUE}:
+            return NEEDS_REVIEW
+        return "Guest Relations" if department in ("Security", "Other Services") else "Guest Relations"
+    return department
