@@ -98,6 +98,36 @@ hr {border-color:#B8D0E2!important;}
 [data-testid="stMainBlockContainer"],[data-testid="stSidebar"] {direction:rtl!important;}
 [data-testid="stMarkdownContainer"],[data-testid="stCaptionContainer"],[data-testid="stAlert"],[data-testid="stExpander"] {direction:rtl!important;text-align:right!important;}
 [data-testid="stTextInput"] input,[data-testid="stTextArea"] textarea,[data-baseweb="select"] {direction:rtl!important;text-align:right!important;}
+/* Keep all form text readable in BOTH light and dark device themes */
+[data-testid="stTextInput"] input,
+[data-testid="stTextArea"] textarea,
+[data-testid="stNumberInput"] input,
+[data-testid="stDateInput"] input,
+[data-testid="stTimeInput"] input,
+[data-baseweb="select"] > div,
+[data-baseweb="select"] input,
+[data-baseweb="select"] span,
+[data-baseweb="select"] div,
+[role="listbox"],
+[role="option"] {
+    color:#18324B!important;
+    -webkit-text-fill-color:#18324B!important;
+}
+[data-testid="stTextInput"] input,
+[data-testid="stTextArea"] textarea,
+[data-testid="stNumberInput"] input,
+[data-testid="stDateInput"] input,
+[data-testid="stTimeInput"] input,
+[data-baseweb="select"] > div {
+    background-color:#FFFFFF!important;
+    caret-color:#18324B!important;
+}
+[data-testid="stTextInput"] input::placeholder,
+[data-testid="stTextArea"] textarea::placeholder {
+    color:#718096!important;
+    -webkit-text-fill-color:#718096!important;
+    opacity:1!important;
+}
 [data-testid="stSidebar"] {text-align:right!important;}
 [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] {text-align:right!important;}
 .stats-table-wrap {width:100%;overflow-x:auto;border:1px solid #D9E1E8;border-radius:10px;background:rgba(255,255,255,.78);}
@@ -482,7 +512,7 @@ def clickable_full_image_html(image_data, max_width=420):
             'width:auto;height:auto;object-fit:contain;border-radius:12px;'
             'border:1px solid #B18B52;box-shadow:0 3px 12px rgba(0,0,0,.12);">'
             '</a><div style="font-size:13px;color:#8A6A3C;margin-top:7px;">'
-
+            'اضغط على الصورة لفتحها بالحجم الأصلي</div></div>'
         )
     except Exception:
         return '<span style="color:#888;">تعذر عرض الصورة</span>'
