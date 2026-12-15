@@ -2,15 +2,17 @@ import streamlit as st
 import pandas as pd
 import base64
 import html as html_lib
+import requests
 
 from pathlib import Path
 from io import BytesIO
 from datetime import datetime
 from zoneinfo import ZoneInfo
-
+from PIL import Image
 from supabase import create_client
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.worksheet.table import Table, TableStyleInfo
+from openpyxl.drawing.image import Image as XLImage
 
 
 # =====================================================
@@ -44,7 +46,6 @@ DEPARTMENT_NAMES = {
     "Public Areas": "المرافق العامة",
     "Other Services": "الخدمات الأخرى"
 }
-
 DEPARTMENT_ENGLISH_NAMES = {
     "Food and Beverage": "Food and Beverage",
     "Housekeeping": "Housekeeping",
@@ -71,221 +72,63 @@ DEPARTMENTS = list(DEPARTMENT_NAMES.keys())
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;600;700;800&display=swap');
-
-html, body, [class*="css"], .stApp {
-    font-family: 'Tajawal', sans-serif !important;
-}
-.stApp {
-    background: linear-gradient(135deg, #F0F0F0 0%, #E5E5E5 50%, #F5F5F5 100%) !important;
-}
-.block-container {
-    max-width: 1500px;
-    padding: 1rem 1.5rem 2rem !important;
-}
-.hotel-title {
-    text-align: center !important;
-    direction: ltr !important;
-    color: #18324B;
-    font-size: 35px;
-    font-weight: 800;
-    letter-spacing: 2px;
-    animation: fadeInUp .8s ease both;
-}
-.hotel-subtitle {
-    text-align: center !important;
-    direction: ltr !important;
-    color: #B18B52;
-    font-size: 14px;
-    font-weight: 700;
-    letter-spacing: 3px;
-    margin-bottom: 18px;
-}
-.page-title {
-    text-align: center !important;
-    color: #18324B;
-    font-size: 21px;
-    font-weight: 800;
-    margin-top: 12px;
-}
-.page-title-line {
-    width: 45%; height: 3px;
-    background: linear-gradient(90deg, transparent, #B18B52, transparent);
-    margin: 10px auto 25px;
-    border-radius: 5px;
-}
-.logo-container {
-    display: flex; justify-content: center; align-items: center;
-    width: 100%; margin: 25px auto 20px; padding-top: 10px;
-}
-.logo-container img {
-    display: block; width: 400px; max-width: 95%; height: auto;
-    object-fit: contain; margin: 0 auto;
-}
-.section-heading {
-    color: #18324B; font-size: 22px; font-weight: 800;
-    margin: 12px 0 22px; text-align: center !important;
-}
-div[data-testid="stMetric"] {
-    background: linear-gradient(145deg, #FFFFFF 0%, #F2F8FD 100%) !important;
-    border: 1px solid #B8D0E2 !important;
-    border-radius: 19px !important;
-    padding: 22px 18px !important;
-    min-height: 115px;
-    box-shadow: 0 5px 16px rgba(24,50,75,.08);
-    min-width: 0 !important;
-}
-div[data-testid="stMetricLabel"] {
-    color: #B18B52 !important; font-size: 17px !important; font-weight: 800 !important;
-}
-div[data-testid="stMetricValue"] {
-    color: #18324B !important; font-size: 28px !important; font-weight: 800 !important;
-}
-.stButton button, .stDownloadButton button {
-    background: linear-gradient(135deg, #18324B, #254B68) !important;
-    color: white !important; border-radius: 12px !important;
-    border: 1px solid #B18B52 !important;
-    font-family: 'Tajawal', sans-serif !important;
-    font-size: 15px !important; font-weight: 700 !important;
-    min-height: 45px;
-}
-.stButton button:hover, .stDownloadButton button:hover {
-    background: linear-gradient(135deg, #B18B52, #D1B77F) !important;
-    color: #18324B !important;
-}
-div[data-testid="stSidebar"] {
-    background: linear-gradient(180deg, #18324B, #10283D) !important;
-}
-div[data-testid="stSidebar"] * {
-    color: white !important;
-    font-family: 'Tajawal', sans-serif !important;
-}
-.stTextInput label, .stSelectbox label, .stTextArea label {
-    color: #18324B !important; font-weight: 700 !important;
-}
-div[data-testid="stExpander"] {
-    border: 1px solid #B8D0E2; border-radius: 12px;
-    background: rgba(255,255,255,.55);
-}
-div[data-testid="stSelectbox"] > div > div {
-    background-color: rgba(255,255,255,.85); border-radius: 10px;
-}
-hr { border-color: #B8D0E2 !important; }
-
-/* Arabic alignment: apply to content, not Streamlit's column layout */
-[data-testid="stMainBlockContainer"],
-[data-testid="stSidebar"] { direction: rtl !important; }
-[data-testid="stMarkdownContainer"],
-[data-testid="stCaptionContainer"],
-[data-testid="stAlert"],
-[data-testid="stExpander"] {
-    direction: rtl !important; text-align: right !important;
-}
-[data-testid="stTextInput"] input,
-[data-testid="stTextArea"] textarea,
-[data-baseweb="select"] {
-    direction: rtl !important; text-align: right !important;
-}
-[data-testid="stSidebar"] { text-align: right !important; }
-[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] { text-align: right !important; }
-
-/* Statistics table: HTML table guarantees centered headers and cells */
-.stats-table-wrap {
-    width: 100%;
-    overflow-x: auto;
-    border: 1px solid #D9E1E8;
-    border-radius: 10px;
-    background: rgba(255,255,255,0.78);
-}
-.stats-table {
-    width: 100%;
-    border-collapse: collapse;
-    table-layout: fixed;
-    direction: rtl;
-    font-family: 'Tajawal', sans-serif !important;
-}
-.stats-table th,
-.stats-table td {
-    text-align: center !important;
-    vertical-align: middle !important;
-    padding: 12px 10px;
-    border-bottom: 1px solid #E3E8ED;
-    overflow-wrap: anywhere;
-}
-.stats-table th {
-    color: #18324B;
-    background: #EAF1F6;
-    font-weight: 800;
-}
-.stats-table td {
-    color: #263746;
-    font-weight: 500;
-}
-.stats-table tbody tr:last-child td { border-bottom: 0; }
-
-@keyframes fadeInUp {
-    from { opacity: 0; transform: translateY(16px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-
-/* Hide Streamlit chrome */
-header[data-testid="stHeader"], [data-testid="stToolbar"],
-[data-testid="stDecoration"], #MainMenu, footer,
-[data-testid="stStatusWidget"], .viewerBadge_container__1QSob,
-.stDeployButton { display: none !important; }
-
-/* Phones and small tablets */
-@media screen and (max-width: 768px) {
-    .block-container { padding: .65rem .65rem 1.5rem !important; }
-    .hotel-title { font-size: 25px !important; letter-spacing: 1px !important; }
-    .hotel-subtitle { font-size: 10px !important; letter-spacing: 2px !important; }
-    .page-title { font-size: 19px !important; }
-    .section-heading { font-size: 18px !important; margin: 10px 0 15px !important; }
-    .logo-container { margin: 12px auto !important; padding-top: 4px !important; }
-    .logo-container img { width: 260px !important; max-width: 90% !important; }
-
-    /* Streamlit columns must not inherit RTL direction. Stack them on phones. */
-    [data-testid="stHorizontalBlock"] {
-        display: flex !important;
-        flex-direction: column !important;
-        flex-wrap: nowrap !important;
-        gap: 10px !important;
-        width: 100% !important;
-        direction: ltr !important;
-    }
-    [data-testid="stHorizontalBlock"] > [data-testid="column"] {
-        display: block !important;
-        flex: 1 1 auto !important;
-        width: 100% !important;
-        min-width: 100% !important;
-        max-width: 100% !important;
-        direction: rtl !important;
-    }
-    div[data-testid="stMetric"] {
-        padding: 13px 12px !important;
-        min-height: 90px !important;
-        border-radius: 14px !important;
-    }
-    div[data-testid="stMetricLabel"] { font-size: 14px !important; }
-    div[data-testid="stMetricValue"] { font-size: 23px !important; }
-
-    [data-testid="stVerticalBlockBorderWrapper"] {
-        width: 100% !important; max-width: 100% !important; min-width: 0 !important;
-    }
-    [data-testid="stMarkdownContainer"] {
-        max-width: 100% !important;
-        overflow-wrap: anywhere !important;
-        word-break: normal !important;
-    }
-    [data-testid="stDataFrame"], [data-testid="stDataEditor"] {
-        max-width: 100% !important;
-        overflow-x: auto !important;
-    }
-    .stButton button, .stDownloadButton button {
-        width: 100% !important; min-height: 46px !important; font-size: 14px !important;
-    }
-    [data-testid="stTextInput"], [data-testid="stTextArea"],
-    [data-testid="stSelectbox"] { width: 100% !important; }
-    [data-testid="stSidebar"] { max-width: 85vw !important; }
+html, body, [class*="css"], .stApp {font-family:'Tajawal',sans-serif!important;}
+.stApp {background:linear-gradient(135deg,#F0F0F0 0%,#E5E5E5 50%,#F5F5F5 100%)!important;}
+.block-container {max-width:1500px;padding:1rem 1.5rem 2rem!important;}
+.hotel-title {text-align:center!important;direction:ltr!important;color:#18324B;font-size:35px;font-weight:800;letter-spacing:2px;animation:fadeInUp .8s ease both;}
+.hotel-subtitle {text-align:center!important;direction:ltr!important;color:#B18B52;font-size:14px;font-weight:700;letter-spacing:3px;margin-bottom:18px;}
+.page-title {text-align:center!important;color:#18324B;font-size:21px;font-weight:800;margin-top:12px;}
+.page-title-line {width:45%;height:3px;background:linear-gradient(90deg,transparent,#B18B52,transparent);margin:10px auto 25px;border-radius:5px;}
+.logo-container {display:flex;justify-content:center;align-items:center;width:100%;margin:25px auto 20px;padding-top:10px;}
+.logo-container img {display:block;width:400px;max-width:95%;height:auto;object-fit:contain;margin:0 auto;}
+.section-heading {color:#18324B;font-size:22px;font-weight:800;margin:12px 0 22px;text-align:center!important;}
+div[data-testid="stMetric"] {background:linear-gradient(145deg,#FFFFFF 0%,#F2F8FD 100%)!important;border:1px solid #B8D0E2!important;border-radius:19px!important;padding:22px 18px!important;min-height:115px;box-shadow:0 5px 16px rgba(24,50,75,.08);min-width:0!important;}
+div[data-testid="stMetricLabel"] {color:#B18B52!important;font-size:17px!important;font-weight:800!important;}
+div[data-testid="stMetricValue"] {color:#18324B!important;font-size:28px!important;font-weight:800!important;}
+.stButton button,.stDownloadButton button {background:linear-gradient(135deg,#18324B,#254B68)!important;color:white!important;border-radius:12px!important;border:1px solid #B18B52!important;font-family:'Tajawal',sans-serif!important;font-size:15px!important;font-weight:700!important;min-height:45px;}
+.stButton button:hover,.stDownloadButton button:hover {background:linear-gradient(135deg,#B18B52,#D1B77F)!important;color:#18324B!important;}
+div[data-testid="stSidebar"] {background:linear-gradient(180deg,#18324B,#10283D)!important;}
+div[data-testid="stSidebar"] * {color:white!important;font-family:'Tajawal',sans-serif!important;}
+.stTextInput label,.stSelectbox label,.stTextArea label {color:#18324B!important;font-weight:700!important;}
+div[data-testid="stExpander"] {border:1px solid #B8D0E2;border-radius:12px;background:rgba(255,255,255,.55);}
+div[data-testid="stSelectbox"]>div>div {background-color:rgba(255,255,255,.85);border-radius:10px;}
+hr {border-color:#B8D0E2!important;}
+[data-testid="stMainBlockContainer"],[data-testid="stSidebar"] {direction:rtl!important;}
+[data-testid="stMarkdownContainer"],[data-testid="stCaptionContainer"],[data-testid="stAlert"],[data-testid="stExpander"] {direction:rtl!important;text-align:right!important;}
+[data-testid="stTextInput"] input,[data-testid="stTextArea"] textarea,[data-baseweb="select"] {direction:rtl!important;text-align:right!important;}
+[data-testid="stSidebar"] {text-align:right!important;}
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] {text-align:right!important;}
+.stats-table-wrap {width:100%;overflow-x:auto;border:1px solid #D9E1E8;border-radius:10px;background:rgba(255,255,255,.78);}
+.stats-table {width:100%;border-collapse:collapse;table-layout:fixed;direction:rtl;font-family:'Tajawal',sans-serif!important;}
+.stats-table th,.stats-table td {text-align:center!important;vertical-align:middle!important;padding:12px 10px;border-bottom:1px solid #E3E8ED;overflow-wrap:anywhere;}
+.stats-table th {color:#18324B;background:#EAF1F6;font-weight:800;}
+.stats-table td {color:#263746;font-weight:500;}
+.stats-table tbody tr:last-child td {border-bottom:0;}
+.image-gallery {width:100%;border-collapse:collapse;direction:rtl;background:#fff;border-radius:12px;overflow:hidden;}
+.image-gallery th {background:#18324B;color:#fff;padding:11px;text-align:center;}
+.image-gallery td {padding:10px;text-align:center;border-bottom:1px solid #E3E8ED;color:#18324B;}
+.image-gallery img {width:64px;height:64px;object-fit:cover;border-radius:9px;border:1px solid #B18B52;}
+@keyframes fadeInUp {from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+header[data-testid="stHeader"],[data-testid="stToolbar"],[data-testid="stDecoration"],#MainMenu,footer,[data-testid="stStatusWidget"],.viewerBadge_container__1QSob,.stDeployButton {display:none!important;}
+@media screen and (max-width:768px) {
+.block-container {padding:.65rem .65rem 1.5rem!important;}
+.hotel-title {font-size:25px!important;letter-spacing:1px!important;}
+.hotel-subtitle {font-size:10px!important;letter-spacing:2px!important;}
+.page-title {font-size:19px!important;}
+.section-heading {font-size:18px!important;margin:10px 0 15px!important;}
+.logo-container {margin:12px auto!important;padding-top:4px!important;}
+.logo-container img {width:260px!important;max-width:90%!important;}
+[data-testid="stHorizontalBlock"] {display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;gap:10px!important;width:100%!important;direction:ltr!important;}
+[data-testid="stHorizontalBlock"]>[data-testid="column"] {display:block!important;flex:1 1 auto!important;width:100%!important;min-width:100%!important;max-width:100%!important;direction:rtl!important;}
+div[data-testid="stMetric"] {padding:13px 12px!important;min-height:90px!important;border-radius:14px!important;}
+div[data-testid="stMetricLabel"] {font-size:14px!important;}
+div[data-testid="stMetricValue"] {font-size:23px!important;}
+[data-testid="stVerticalBlockBorderWrapper"] {width:100%!important;max-width:100%!important;min-width:0!important;}
+[data-testid="stMarkdownContainer"] {max-width:100%!important;overflow-wrap:anywhere!important;word-break:normal!important;}
+[data-testid="stDataFrame"],[data-testid="stDataEditor"] {max-width:100%!important;overflow-x:auto!important;}
+.stButton button,.stDownloadButton button {width:100%!important;min-height:46px!important;font-size:14px!important;}
+[data-testid="stTextInput"],[data-testid="stTextArea"],[data-testid="stSelectbox"] {width:100%!important;}
+[data-testid="stSidebar"] {max-width:85vw!important;}
 }
 </style>
 """, unsafe_allow_html=True)
@@ -327,8 +170,7 @@ def show_logo():
         st.warning("لم يتم العثور على ملف logo.png داخل ملفات المشروع.")
         return
     try:
-        with open(logo_path, "rb") as file:
-            encoded = base64.b64encode(file.read()).decode("utf-8")
+        encoded = base64.b64encode(logo_path.read_bytes()).decode("utf-8")
         st.markdown(
             f'<div class="logo-container"><img src="data:image/png;base64,{encoded}" alt="Al Shohada Hotel Logo"></div>',
             unsafe_allow_html=True
@@ -344,10 +186,8 @@ def normalize_department(value):
     if value is None or not str(value).strip():
         return NEEDS_REVIEW
     text = str(value).strip().lower()
-    if text in (
-        "needs review", "need review", "review required",
-        "pending ai analysis", "بانتظار التحليل", "بحاجة للمراجعة"
-    ):
+    if text in ("needs review", "need review", "review required",
+                "pending ai analysis", "بانتظار التحليل", "بحاجة للمراجعة"):
         return NEEDS_REVIEW
     aliases = {
         "food and beverage": "Food and Beverage", "food & beverage": "Food and Beverage", "f&b": "Food and Beverage",
@@ -491,35 +331,20 @@ def save_manager_notes(client, complaint_id, notes):
 # 11. DELETE ALL CURRENT COMPLAINTS
 # =====================================================
 def delete_all_complaints(client):
-    """Delete all rows from the current complaints table after confirmation."""
     current_records = (
-        client.table("complaints")
-        .select("id")
-        .order("id", desc=True)
-        .execute()
+        client.table("complaints").select("id").order("id", desc=True).execute()
     ).data or []
-
     if not current_records:
         return 0
 
     deleted_count = len(current_records)
-
-    # Keep the existing table-wide filter pattern. Supabase permissions and
-    # RLS policies must explicitly allow the authenticated manager to delete.
     client.table("complaints").delete().neq("id", -1).execute()
 
-    remaining = (
-        client.table("complaints")
-        .select("id")
-        .limit(1)
-        .execute()
-    ).data or []
-
+    remaining = client.table("complaints").select("id").limit(1).execute().data or []
     if remaining:
         raise RuntimeError(
             "لم يتم حذف جميع الشكاوى. تحقق من صلاحيات DELETE وسياسات RLS في Supabase."
         )
-
     return deleted_count
 
 
@@ -551,16 +376,23 @@ def clean_image_path(image_path):
     return path.lstrip("/")
 
 
+@st.cache_data(show_spinner=False, ttl=300, max_entries=500)
+def _download_public_image(url):
+    response = requests.get(url, timeout=20)
+    response.raise_for_status()
+    return response.content
+
+
 def get_complaint_image(client, image_path):
     if not image_path:
         return None
     image_path = str(image_path).strip()
-    if image_path.startswith(("https://", "http://")):
-        return image_path
-    storage_path = clean_image_path(image_path)
-    if not storage_path:
-        return None
     try:
+        if image_path.startswith(("https://", "http://")):
+            return _download_public_image(image_path)
+        storage_path = clean_image_path(image_path)
+        if not storage_path:
+            return None
         image_data = client.storage.from_(BUCKET_NAME).download(storage_path)
         if isinstance(image_data, bytes):
             return image_data
@@ -571,14 +403,80 @@ def get_complaint_image(client, image_path):
         return None
 
 
+def image_thumbnail_bytes(image_data, size=(100, 100)):
+    """Return a compact JPEG thumbnail as bytes."""
+    try:
+        with Image.open(BytesIO(image_data)) as source:
+            source = source.convert("RGB")
+            source.thumbnail(size)
+            output = BytesIO()
+            source.save(output, format="JPEG", quality=82, optimize=True)
+            return output.getvalue()
+    except Exception:
+        return None
+
+
+def clickable_thumbnail_html(image_data, width=64):
+    """Thumbnail opens the original image in a new browser tab."""
+    if not image_data:
+        return '<span style="color:#888;">لا يوجد</span>'
+    try:
+        mime = "image/jpeg"
+        try:
+            with Image.open(BytesIO(image_data)) as im:
+                mime = Image.MIME.get(im.format, "image/jpeg")
+        except Exception:
+            pass
+        encoded = base64.b64encode(image_data).decode("ascii")
+        safe_src = f"data:{mime};base64,{encoded}"
+        return (
+            f'<a href="{safe_src}" target="_blank" rel="noopener" '
+            f'title="اضغط لفتح الصورة بالحجم الكامل">'
+            f'<img src="{safe_src}" alt="صورة الشكوى" '
+            f'style="width:{width}px;height:{width}px;object-fit:cover;'
+            'border-radius:9px;border:1px solid #B18B52;cursor:zoom-in;">'
+            '</a>'
+        )
+    except Exception:
+        return '<span style="color:#888;">تعذر عرض الصورة</span>'
+
+
+def add_excel_image(ws, image_data, cell_reference, max_size=(78, 78)):
+    """Embed an image in an Excel cell while preserving the source bytes."""
+    if not image_data:
+        return False
+    try:
+        with Image.open(BytesIO(image_data)) as source:
+            source = source.convert("RGB")
+            source.thumbnail(max_size)
+            output = BytesIO()
+            source.save(output, format="PNG")
+        output.seek(0)
+        excel_image = XLImage(output)
+        excel_image.width = source.width
+        excel_image.height = source.height
+        ws.add_image(excel_image, cell_reference)
+        return True
+    except Exception:
+        return False
+
+
 # =====================================================
 # 14. EXCEL EXPORT
 # =====================================================
-def create_excel_report(complaints):
+def create_excel_report(complaints, client):
     export_rows = []
-    for complaint in complaints:
-        current_department = NEEDS_REVIEW if needs_manager_review(complaint) else normalize_department(complaint.get("department"))
-        has_image = bool(str(complaint.get("image_path") or "").strip())
+    image_data_by_row = {}
+
+    for excel_row, complaint in enumerate(complaints, start=2):
+        current_department = (
+            NEEDS_REVIEW if needs_manager_review(complaint)
+            else normalize_department(complaint.get("department"))
+        )
+        image_data = get_complaint_image(client, complaint.get("image_path"))
+        if image_data:
+            image_data_by_row[excel_row] = image_data
+
         export_rows.append({
             "رقم الشكوى": complaint.get("_display_number"),
             "اسم النزيل": get_value(complaint, "guest_name"),
@@ -588,39 +486,57 @@ def create_excel_report(complaints):
             "الشكوى": get_value(complaint, "complaint"),
             "القسم": department_arabic(current_department),
             "حالة التصنيف": get_value(complaint, "ai_status", default="Manual"),
-            "المرفق": "مرفق" if has_image else "لا يوجد",
+            "المرفق": "مرفق" if image_data else "لا يوجد",
             "الموظف المذكور": get_value(complaint, "responsible_person"),
             "الموظف المسؤول": get_value(complaint, "assigned_employee"),
             "ملاحظات المدير": get_value(complaint, "manager_notes")
         })
+
     df = pd.DataFrame(export_rows)
     buffer = BytesIO()
+
     with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
         df.to_excel(writer, index=False, sheet_name="الشكاوي")
         ws = writer.sheets["الشكاوي"]
+
         white, navy, gold, light_blue = "FFFFFF", "18324B", "C5A46D", "DCEFFC"
+
         if ws.max_row >= 2 and ws.max_column >= 1:
             table = Table(displayName="ComplaintsTable", ref=ws.dimensions)
             table.tableStyleInfo = TableStyleInfo(
-                name="TableStyleMedium2", showFirstColumn=False,
-                showLastColumn=False, showRowStripes=True, showColumnStripes=False
+                name="TableStyleMedium2",
+                showFirstColumn=False,
+                showLastColumn=False,
+                showRowStripes=True,
+                showColumnStripes=False
             )
             ws.add_table(table)
+
         for cell in ws[1]:
             cell.font = Font(name="Arial", size=12, bold=True, color=white)
             cell.fill = PatternFill(fill_type="solid", fgColor=navy)
             cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
             cell.border = Border(bottom=Side(style="medium", color=gold))
+
         for row in ws.iter_rows(min_row=2):
             for cell in row:
                 cell.font = Font(name="Arial", size=11, color=navy)
                 cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
                 if cell.row % 2 == 0:
                     cell.fill = PatternFill(fill_type="solid", fgColor=light_blue)
-            ws.row_dimensions[row[0].row].height = 55
-        widths = {"A": 15, "B": 25, "C": 15, "D": 20, "E": 25, "F": 55, "G": 25, "H": 20, "I": 18, "J": 25, "K": 28, "L": 45}
+            ws.row_dimensions[row[0].row].height = 66
+
+        widths = {
+            "A": 15, "B": 25, "C": 15, "D": 20, "E": 25, "F": 55,
+            "G": 25, "H": 20, "I": 16, "J": 25, "K": 28, "L": 45
+        }
         for column, width in widths.items():
             ws.column_dimensions[column].width = width
+
+        # Embed the real complaint photos in the attachment column (I).
+        for excel_row, image_data in image_data_by_row.items():
+            add_excel_image(ws, image_data, f"I{excel_row}")
+
         ws.sheet_view.rightToLeft = True
         ws.freeze_panes = "A2"
         ws.sheet_view.showGridLines = False
@@ -629,6 +545,7 @@ def create_excel_report(complaints):
         ws.page_setup.fitToWidth = 1
         ws.page_setup.fitToHeight = 0
         ws.page_setup.orientation = "landscape"
+
     buffer.seek(0)
     return buffer.getvalue()
 
@@ -642,14 +559,12 @@ def dashboard(client):
     st.markdown('<div class="hotel-subtitle">BY PALM RICH | MAKKAH</div>', unsafe_allow_html=True)
     st.markdown('<div class="page-title">لوحة تحكم المدير</div><div class="page-title-line"></div>', unsafe_allow_html=True)
 
-    # SIDEBAR
     st.sidebar.title("فندق الشهداء")
     st.sidebar.subheader("لوحة المدير")
     st.sidebar.divider()
     if st.sidebar.button("تحديث البيانات", use_container_width=True):
         st.rerun()
 
-    # LOAD DATA
     try:
         complaints = assign_display_numbers(load_complaints(client))
     except Exception as error:
@@ -662,13 +577,16 @@ def dashboard(client):
     total = len(complaints)
     pending_count = sum(1 for item in complaints if needs_manager_review(item))
     department_counts = {department: 0 for department in DEPARTMENTS}
+
     for complaint in complaints:
         if not needs_manager_review(complaint):
             department = normalize_department(complaint.get("department"))
             if department in department_counts:
                 department_counts[department] += 1
+
     classified_counts = {department: count for department, count in department_counts.items() if count > 0}
     classified_total = sum(classified_counts.values())
+
     if classified_counts:
         top_department, top_count = max(classified_counts.items(), key=lambda item: item[1])
         top_name = department_arabic(top_department)
@@ -695,9 +613,12 @@ def dashboard(client):
         stats_data = []
         for department, count in sorted(classified_counts.items(), key=lambda item: item[1], reverse=True):
             percentage = count / classified_total * 100 if classified_total else 0
-            stats_data.append({"القسم": department_arabic(department), "عدد الشكاوي": count, "النسبة": f"{percentage:.1f}%"})
-        # Render a compact HTML table. Keep the markup on one line so
-        # Markdown does not interpret the indentation as a code block.
+            stats_data.append({
+                "القسم": department_arabic(department),
+                "عدد الشكاوي": count,
+                "النسبة": f"{percentage:.1f}%"
+            })
+
         table_rows_html = "".join(
             "<tr>"
             f"<td>{html_lib.escape(str(row['القسم']))}</td>"
@@ -706,17 +627,10 @@ def dashboard(client):
             "</tr>"
             for row in stats_data
         )
-
         stats_table_html = (
-            '<div class="stats-table-wrap">'
-            '<table class="stats-table">'
-            '<thead><tr>'
-            '<th>القسم</th>'
-            '<th>عدد الشكاوي</th>'
-            '<th>النسبة</th>'
-            '</tr></thead>'
-            f'<tbody>{table_rows_html}</tbody>'
-            '</table></div>'
+            '<div class="stats-table-wrap"><table class="stats-table">'
+            '<thead><tr><th>القسم</th><th>عدد الشكاوي</th><th>النسبة</th></tr></thead>'
+            f'<tbody>{table_rows_html}</tbody></table></div>'
         )
         st.markdown(stats_table_html, unsafe_allow_html=True)
     else:
@@ -726,42 +640,88 @@ def dashboard(client):
 
     # COMPLAINT RECORDS
     st.markdown('<div class="section-heading">سجل الشكاوي</div>', unsafe_allow_html=True)
-    search = st.text_input("البحث", placeholder="اسم النزيل أو رقم الغرفة أو الهاتف أو نص الشكوى...")
+    search = st.text_input(
+        "البحث",
+        placeholder="اسم النزيل أو رقم الغرفة أو الهاتف أو نص الشكوى..."
+    )
     available_departments = sorted({
         normalize_department(item.get("department"))
         for item in complaints if not needs_manager_review(item)
     })
     selected_department = st.selectbox(
-        "تصفية حسب القسم", ["All"] + available_departments,
+        "تصفية حسب القسم",
+        ["All"] + available_departments,
         format_func=lambda value: "الكل" if value == "All" else department_bilingual(value)
     )
 
-    # FILTER COMPLAINTS
     filtered = []
     for complaint in complaints:
-        current_department = NEEDS_REVIEW if needs_manager_review(complaint) else normalize_department(complaint.get("department"))
+        current_department = (
+            NEEDS_REVIEW if needs_manager_review(complaint)
+            else normalize_department(complaint.get("department"))
+        )
         if selected_department != "All" and current_department != selected_department:
             continue
+
         if search.strip():
             search_text = " ".join([
-                str(complaint.get("_display_number", "")), str(complaint.get("id", "")),
-                str(get_value(complaint, "complaint_ref")), str(get_value(complaint, "guest_name")),
-                str(get_value(complaint, "room_number", "room")), str(get_value(complaint, "mobile")),
-                str(get_value(complaint, "complaint")), str(get_value(complaint, "responsible_person")),
-                str(get_value(complaint, "assigned_employee")), str(current_department),
-                str(department_arabic(current_department)), str(department_english(current_department)),
+                str(complaint.get("_display_number", "")),
+                str(complaint.get("id", "")),
+                str(get_value(complaint, "complaint_ref")),
+                str(get_value(complaint, "guest_name")),
+                str(get_value(complaint, "room_number", "room")),
+                str(get_value(complaint, "mobile")),
+                str(get_value(complaint, "complaint")),
+                str(get_value(complaint, "responsible_person")),
+                str(get_value(complaint, "assigned_employee")),
+                str(current_department),
+                str(department_arabic(current_department)),
+                str(department_english(current_department)),
                 str(get_value(complaint, "manager_notes"))
             ]).lower()
             if search.strip().lower() not in search_text:
                 continue
         filtered.append(complaint)
+
     st.caption(f"عرض {len(filtered)} من أصل {total} شكوى")
+
+    # IMAGE GALLERY - SMALL CLICKABLE THUMBNAILS
+    if filtered:
+        gallery_rows = []
+        for item in filtered:
+            if not item.get("image_path"):
+                continue
+            photo = get_complaint_image(client, item.get("image_path"))
+            if not photo:
+                continue
+            guest = html_lib.escape(str(get_value(item, "guest_name", default="نزيل")))
+            gallery_rows.append(
+                "<tr>"
+                f"<td>{html_lib.escape(str(item.get('_display_number', '')))}</td>"
+                f"<td>{guest}</td>"
+                f"<td>{clickable_thumbnail_html(photo, 64)}</td>"
+                "</tr>"
+            )
+
+        if gallery_rows:
+            st.markdown("#### صور الشكاوي المرفقة")
+            gallery_html = (
+                '<div style="width:100%;overflow-x:auto;">'
+                '<table class="image-gallery">'
+                '<thead><tr><th>رقم الشكوى</th><th>اسم النزيل</th><th>الصورة</th></tr></thead>'
+                f'<tbody>{"".join(gallery_rows)}</tbody></table></div>'
+                '<p style="font-size:12px;color:#777;text-align:right;">اضغط على أي صورة لفتحها بالحجم الكامل.</p>'
+            )
+            st.markdown(gallery_html, unsafe_allow_html=True)
 
     # TABLE + SAVE BUTTON
     if filtered:
         table_data = []
         for complaint in filtered:
-            current_department = NEEDS_REVIEW if needs_manager_review(complaint) else normalize_department(complaint.get("department"))
+            current_department = (
+                NEEDS_REVIEW if needs_manager_review(complaint)
+                else normalize_department(complaint.get("department"))
+            )
             has_image = bool(str(complaint.get("image_path") or "").strip())
             table_data.append({
                 "رقم الشكوى": complaint.get("_display_number"),
@@ -777,37 +737,63 @@ def dashboard(client):
                 "الموظف المسؤول": get_value(complaint, "assigned_employee"),
                 "ملاحظات المدير": get_value(complaint, "manager_notes")
             })
+
         table_df = pd.DataFrame(table_data, index=[item.get("id") for item in filtered])
         table_df.index.name = "_database_id"
+
         editable_table = st.data_editor(
-            table_df, use_container_width=True, hide_index=True, height=550,
+            table_df,
+            use_container_width=True,
+            hide_index=True,
+            height=550,
             key="complaints_inline_editor",
-            disabled=[column for column in table_df.columns if column not in ("الموظف المسؤول", "ملاحظات المدير")],
+            disabled=[
+                column for column in table_df.columns
+                if column not in ("الموظف المسؤول", "ملاحظات المدير")
+            ],
             column_config={
-                "الموظف المسؤول": st.column_config.TextColumn("الموظف المسؤول", help="اسم الموظف المسؤول عن متابعة الشكوى", max_chars=120, width="medium"),
-                "ملاحظات المدير": st.column_config.TextColumn("ملاحظات المدير", help="أدخل ملاحظات حول الشكوى", max_chars=1000, width="large"),
+                "الموظف المسؤول": st.column_config.TextColumn(
+                    "الموظف المسؤول",
+                    help="اسم الموظف المسؤول عن متابعة الشكوى",
+                    max_chars=120,
+                    width="medium"
+                ),
+                "ملاحظات المدير": st.column_config.TextColumn(
+                    "ملاحظات المدير",
+                    help="أدخل ملاحظات حول الشكوى",
+                    max_chars=1000,
+                    width="large"
+                ),
                 "الشكوى": st.column_config.TextColumn("الشكوى", width="large")
             }
         )
+
         if st.button("حفظ التعديلات", key="save_inline_complaint_changes", use_container_width=True):
             try:
                 saved_count = 0
                 for row_id, row in editable_table.iterrows():
-                    original = next((item for item in filtered if str(item.get("id")) == str(row_id)), None)
+                    original = next(
+                        (item for item in filtered if str(item.get("id")) == str(row_id)),
+                        None
+                    )
                     if original is None:
                         continue
+
                     employee_value = row.get("الموظف المسؤول", "")
                     employee_name = "" if pd.isna(employee_value) else str(employee_value).strip()
                     old_employee = str(original.get("assigned_employee") or "").strip()
+
                     notes_value = row.get("ملاحظات المدير", "")
                     manager_notes = "" if pd.isna(notes_value) else str(notes_value).strip()
                     old_notes = str(original.get("manager_notes") or "").strip()
+
                     if employee_name != old_employee:
                         save_assigned_employee(client, row_id, employee_name)
                         saved_count += 1
                     if manager_notes != old_notes:
                         save_manager_notes(client, row_id, manager_notes)
                         saved_count += 1
+
                 st.success(f"تم حفظ التعديلات بنجاح. عدد التعديلات: {saved_count}")
                 st.rerun()
             except Exception as error:
@@ -819,19 +805,14 @@ def dashboard(client):
     # DELETE CURRENT COMPLAINTS - OFFER EXCEL BACKUP FIRST
     st.divider()
     with st.container(border=True):
-        st.markdown(
-            """
-            <div style="text-align:center;padding:12px 10px 8px;">
-                <div style="color:#18324B;font-size:20px;font-weight:800;">
-                    حذف جميع الشكاوى
-                </div>
-                <div style="color:#B18B52;font-size:14px;font-weight:600;margin-top:8px;">
-                    يمكن تحميل نسخة Excel من الشكاوى قبل حذفها نهائيًا من الجدول الحالي.
-                </div>
+        st.markdown("""
+        <div style="text-align:center;padding:12px 10px 8px;">
+            <div style="color:#18324B;font-size:20px;font-weight:800;">حذف جميع الشكاوى</div>
+            <div style="color:#B18B52;font-size:14px;font-weight:600;margin-top:8px;">
+                يمكن تحميل نسخة Excel من الشكاوى قبل حذفها نهائيًا من الجدول الحالي.
             </div>
-            """,
-            unsafe_allow_html=True
-        )
+        </div>
+        """, unsafe_allow_html=True)
 
         delete_col1, delete_col2, delete_col3 = st.columns([1, 2, 1])
         with delete_col2:
@@ -856,33 +837,22 @@ def dashboard(client):
             if st.session_state.get("delete_backup_choice") is None:
                 choice_col1, choice_col2 = st.columns(2)
                 with choice_col1:
-                    if st.button(
-                        "نعم، أريد تحميل Excel",
-                        key="choose_delete_with_excel",
-                        use_container_width=True
-                    ):
+                    if st.button("نعم، أريد تحميل Excel", key="choose_delete_with_excel", use_container_width=True):
                         st.session_state["delete_backup_choice"] = "download"
                         st.rerun()
                 with choice_col2:
-                    if st.button(
-                        "لا، متابعة بدون تحميل",
-                        key="choose_delete_without_excel",
-                        use_container_width=True
-                    ):
+                    if st.button("لا، متابعة بدون تحميل", key="choose_delete_without_excel", use_container_width=True):
                         st.session_state["delete_backup_choice"] = "skip"
                         st.rerun()
 
             elif st.session_state.get("delete_backup_choice") == "download":
                 try:
-                    backup_excel = create_excel_report(complaints)
+                    backup_excel = create_excel_report(complaints, client)
                     st.download_button(
                         label="تحميل نسخة Excel قبل الحذف",
                         data=backup_excel,
                         file_name=f"Al_Shohada_Complaints_Backup_{datetime.now(SAUDI_TIMEZONE).strftime('%Y%m%d_%H%M')}.xlsx",
-                        mime=(
-                            "application/vnd.openxmlformats-officedocument."
-                            "spreadsheetml.sheet"
-                        ),
+                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                         key="download_complaints_backup_before_delete",
                         use_container_width=True
                     )
@@ -928,11 +898,7 @@ def dashboard(client):
                             st.caption(str(error))
 
                 with final_col2:
-                    if st.button(
-                        "إلغاء",
-                        key="cancel_delete_all_complaints",
-                        use_container_width=True
-                    ):
+                    if st.button("إلغاء", key="cancel_delete_all_complaints", use_container_width=True):
                         st.session_state["confirm_delete_complaints"] = False
                         st.session_state["delete_backup_choice"] = None
                         st.rerun()
@@ -941,11 +907,17 @@ def dashboard(client):
     if filtered:
         st.divider()
         st.markdown('<div class="section-heading">تفاصيل الشكوى</div>', unsafe_allow_html=True)
+
         complaint_options = {
             f"الشكوى رقم {item.get('_display_number')} — {get_value(item, 'guest_name', default='نزيل')}": item
             for item in filtered
         }
-        selected_complaint_label = st.selectbox("اختيار الشكوى", list(complaint_options.keys()), index=0, key="selected_complaint_details")
+        selected_complaint_label = st.selectbox(
+            "اختيار الشكوى",
+            list(complaint_options.keys()),
+            index=0,
+            key="selected_complaint_details"
+        )
         complaint = complaint_options[selected_complaint_label]
         display_number = complaint.get("_display_number", complaint.get("id"))
         database_id = complaint.get("id")
@@ -954,6 +926,7 @@ def dashboard(client):
         with st.container(border=True):
             st.markdown("### معلومات النزيل والشكوى")
             col1, col2 = st.columns(2)
+
             with col1:
                 st.write("**اسم النزيل:**")
                 st.write(guest_name)
@@ -965,6 +938,7 @@ def dashboard(client):
                 st.write(get_value(complaint, "responsible_person", default="غير محدد"))
                 st.write("**الموظف المسؤول عن المتابعة:**")
                 st.write(get_value(complaint, "assigned_employee", default="لم يتم تحديد الموظف"))
+
             with col2:
                 st.write("**رقم الشكوى:**")
                 st.write(display_number)
@@ -977,22 +951,24 @@ def dashboard(client):
                     st.warning("بانتظار تحديد القسم")
                 else:
                     st.success(department_bilingual(complaint.get("department")))
+
             st.divider()
             st.markdown("### نص الشكوى")
             st.write(get_value(complaint, "complaint", default="لا يوجد نص"))
             st.divider()
             st.markdown("### المرفق")
+
             image_path = complaint.get("image_path")
             if image_path:
                 image_data = get_complaint_image(client, image_path)
-                if image_data is not None:
-                    st.image(image_data, caption="صورة الشكوى", use_container_width=True)
+                if image_data:
+                    # Small preview; Streamlit's built-in image viewer opens it larger on click.
+                    st.image(image_data, caption="اضغط على الصورة لعرضها بالحجم الكامل", width=180)
                 else:
                     st.error("تعذر تحميل الصورة.")
             else:
                 st.info("لا توجد صورة مرفقة لهذه الشكوى.")
 
-        # Department correction follows complaint details
         st.divider()
         with st.container(border=True):
             st.markdown('<div class="section-heading">تعديل القسم</div>', unsafe_allow_html=True)
@@ -1001,11 +977,15 @@ def dashboard(client):
             if current_department not in department_options:
                 current_department = NEEDS_REVIEW
             current_index = department_options.index(current_department)
+
             selected_department_to_save = st.selectbox(
-                "اختيار القسم الصحيح", department_options, index=current_index,
+                "اختيار القسم الصحيح",
+                department_options,
+                index=current_index,
                 format_func=lambda value: "بانتظار تحديد القسم" if value == NEEDS_REVIEW else department_bilingual(value),
                 key=f"department_choice_{database_id}"
             )
+
             if st.button("حفظ القسم", key=f"save_department_{database_id}", use_container_width=True):
                 if selected_department_to_save == NEEDS_REVIEW:
                     st.warning("يرجى اختيار قسم من القائمة قبل الحفظ.")
@@ -1021,11 +1001,13 @@ def dashboard(client):
     # EXCEL EXPORT - LAST SECTION
     st.divider()
     st.markdown('<div class="section-heading">Export Reports | تصدير التقارير</div>', unsafe_allow_html=True)
+
     if complaints:
         try:
-            excel_data = create_excel_report(complaints)
+            excel_data = create_excel_report(complaints, client)
             st.download_button(
-                label="تحميل تقرير Excel", data=excel_data,
+                label="تحميل تقرير Excel",
+                data=excel_data,
                 file_name="Al_Shohada_Complaints.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 use_container_width=True
