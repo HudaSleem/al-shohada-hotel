@@ -326,13 +326,13 @@ def reclassify_pending_complaints(client, complaints):
         if not needs_manager_review(complaint):
             continue
         complaint_id = complaint.get("id")
-        department = classify_department(
-            complaint.get("complaint", ""),
-            complaint.get("language", "Arabic")
-        )
-        if department == NEEDS_REVIEW:
-            continue
         try:
+            department = classify_department(
+                complaint.get("complaint", ""),
+                complaint.get("language", "Arabic")
+            )
+            if department == NEEDS_REVIEW:
+                continue
             response = (
                 client.table("complaints")
                 .update({
