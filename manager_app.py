@@ -754,23 +754,6 @@ def dashboard(client):
         st.caption(str(error))
         st.stop()
 
-    # Re-run the improved classifier only for records still awaiting a department.
-    unresolved = sum(1 for item in complaints if needs_manager_review(item))
-    if unresolved:
-        st.info(f"يوجد {unresolved} شكوى لم يُحدد قسمها بعد.")
-        if st.button("إعادة تصنيف الشكاوى غير المصنفة", use_container_width=False):
-            with st.spinner("جارٍ إعادة تصنيف الشكاوى..."):
-                updated_count, reclass_errors = reclassify_pending_complaints(
-                    client, complaints
-                )
-            if updated_count:
-                st.success(f"تم تصنيف {updated_count} شكوى بنجاح.")
-            else:
-                st.warning("لم يتم العثور على شكاوى إضافية يمكن تصنيفها تلقائيًا.")
-            if reclass_errors:
-                st.error(f"تعذر تحديث {len(reclass_errors)} سجل. راجعي إعدادات قاعدة البيانات.")
-            st.rerun()
-
     # OVERVIEW
     st.markdown('<div class="section-heading">نظرة عامة على الشكاوي</div>', unsafe_allow_html=True)
     total = len(complaints)
@@ -912,8 +895,24 @@ def dashboard(client):
         table_df = pd.DataFrame(table_data, index=[item.get("id") for item in filtered])
         table_df.index.name = "_database_id"
 
+        # Shade every unresolved complaint row in neutral grey so it stands out
+        # inside the same records table without a separate warning/button section.
+        pending_row_ids = {
+            str(item.get("id")) for item in filtered if needs_manager_review(item)
+        }
+
+        def highlight_pending_review(row):
+            if str(row.name) in pending_row_ids:
+                return [
+                    "background-color: #E5E7EB; color: #374151;"
+                    for _ in row
+                ]
+            return [""] * len(row)
+
+        styled_table = table_df.style.apply(highlight_pending_review, axis=1)
+
         editable_table = st.data_editor(
-            table_df,
+            styled_table,
             use_container_width=True,
             hide_index=True,
             height=550,
