@@ -103,8 +103,7 @@ def _count_hits(text, phrases):
 # ---------------------------------------------------------------------
 # HIGH-PRIORITY ROUTING TERMS
 # A named department by itself is an explicit routing request.
-#
----------------------------------------------------------------------
+# ---------------------------------------------------------------------
 DEPARTMENT_NAMES = {
     "Food and Beverage": [
         "food and beverage", "food beverage", "f and b", "f&b",
@@ -169,7 +168,6 @@ DEPARTMENT_NAMES = {
         "خدمات اخرى", "قسم الخدمات الاخرى"
     ],
 }
-
 # Weighted phrase groups: highly distinctive terms carry the greatest weight.
 # Each section deliberately includes room items, facilities, faults and requests.
 WEIGHTED_TERMS = {
@@ -324,6 +322,8 @@ BATHROOM_CLEANLINESS = [
     "صابون ناشف", "اثار صابون", "بصمات", "غبار", "dirty", "unclean",
     "needs cleaning", "hair", "stains", "mold", "mould", "soap residue"
 ]
+
+
 def _bathroom_route(text):
     if not contains(text, BATHROOM_OBJECTS):
         return None
@@ -356,8 +356,7 @@ def _special_route(text):
 
     if _public_area(text):
         return "Public Areas"
-
-    # Specific service-channel phrases have priority over generic objects.
+        # Specific service-channel phrases have priority over generic objects.
     if contains(text, [
         "خدمه الغرف", "طلب للغرفه", "طلبات الغرفه", "توصيل للغرفه",
         "in room dining", "room service", "deliver to my room",
