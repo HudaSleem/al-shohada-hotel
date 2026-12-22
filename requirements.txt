@@ -21,3 +21,7 @@ supabase
 
 # Used to connect the system to Google's Gemini AI models for complaint analysis and classification.
 google-genai
+
+transformers
+
+torch
