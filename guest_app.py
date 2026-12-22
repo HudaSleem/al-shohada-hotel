@@ -650,9 +650,9 @@ def save_complaint(
         }
 
         # Insert the complaint information into the complaints table.
-   response = supabase.table("complaints").insert(record).execute()
+        response = supabase.table("complaints").insert(record).execute()
 
-st.write("Supabase insert response:", response)
+        st.write("Supabase insert response:", response)
 
         # Return True when the complaint is saved successfully.
         return True
