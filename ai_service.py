@@ -5,7 +5,7 @@ from transformers import pipeline
 
 # =========================================================
 # Al Shohada Hotel - AI Complaint Classification
-# Hugging Face Multilingual Zero-Shot Machine Learning Model
+# Pretrained Multilingual Zero-Shot Machine Learning Model
 # =========================================================
 
 DEPARTMENTS = [
@@ -24,88 +24,96 @@ DEPARTMENTS = [
 
 NEEDS_REVIEW = "Needs Review"
 
-MODEL_NAME = "Horizon-Labs/multilingual-zeroshot-small"
+MODEL_NAME = "Horizon-Labs/multilingualzeroshot-small"
 
-# Department descriptions used by the AI model.
-# Each description explains the type of complaint handled
-# by that hotel department.
+# Detailed descriptions help the AI distinguish hotel departments.
 
 DEPARTMENT_LABELS = {
+
     "Maintenance": (
-        "a hotel maintenance complaint about broken equipment, "
-        "air conditioning, electricity, plumbing, bathroom problems, "
-        "water leaks, damaged doors, or room repairs"
+        "hotel maintenance and repair problems such as "
+        "broken air conditioners, electrical failures, "
+        "plumbing, water leaks, damaged bathrooms, "
+        "broken doors, lights, and room facilities"
     ),
 
     "Reception": (
-        "a hotel reception complaint about check in, check out, "
-        "front desk staff, room keys, payments, billing, "
-        "or reception service"
+        "front desk and reception problems during hotel stay "
+        "such as check in, check out, room keys, payment, "
+        "billing, reception staff, and front desk service"
     ),
 
     "Parking": (
-        "a hotel parking complaint about car parking, valet service, "
-        "parking spaces, or vehicle access"
+        "hotel parking and vehicle problems such as "
+        "finding a parking space, valet service, "
+        "car access, and parking availability"
     ),
 
     "Food and Beverage": (
-        "a hotel restaurant, buffet, or dining complaint about "
-        "food quality, taste, food cleanliness, restaurant service, "
-        "or beverages"
+        "hotel restaurant and buffet problems involving "
+        "dining inside the restaurant, food taste, food quality, "
+        "food cleanliness, breakfast, dinner, beverages, "
+        "restaurant staff, and buffet service"
     ),
 
     "Room Service": (
-        "a hotel room service complaint about a guest ordering "
-        "food, water, towels, pillows, blankets, cleaning supplies, "
-        "or other items delivered to the room"
+        "problems with items or food requested for delivery "
+        "directly to the guest hotel room such as room food orders, "
+        "water, towels, pillows, blankets, amenities, "
+        "and delayed room delivery"
     ),
 
     "Telephone and Central": (
-        "a hotel telephone or central switchboard complaint about "
-        "room telephone problems, operator calls, unanswered calls, "
-        "or wake up call service"
+        "hotel room telephone and operator problems such as "
+        "broken room phones, calls to the hotel operator, "
+        "unanswered calls, and wake up call service"
     ),
 
     "Bell Desk": (
-        "a hotel bell desk complaint about luggage, suitcases, "
-        "baggage delivery, luggage collection, or luggage storage"
+        "hotel luggage and baggage service problems such as "
+        "delayed luggage delivery, missing suitcases, "
+        "luggage collection, luggage storage, "
+        "and bellboy assistance"
     ),
 
     "Laundry": (
-        "a hotel laundry complaint about washing clothes, ironing, "
-        "missing clothes, delayed laundry, damaged garments, "
-        "or laundry service"
+        "hotel laundry and clothing service problems such as "
+        "washing clothes, ironing, missing garments, "
+        "delayed laundry, damaged clothes, "
+        "and laundry collection or delivery"
     ),
 
     "Information Technology": (
-        "a hotel information technology complaint about WiFi, "
-        "internet connection, computer systems, printers, "
-        "software, or digital services"
+        "hotel technology and digital service problems such as "
+        "WiFi, internet connection, computer systems, "
+        "hotel software, printers, and technical network issues"
     ),
 
     "Guest Relations": (
-        "a hotel guest relations complaint about poor guest experience, "
-        "staff behavior, dissatisfaction, service quality, "
-        "compensation, or requests to speak with management"
+        "hotel guest satisfaction and customer relations problems "
+        "such as complaints about staff behavior, poor experience, "
+        "unfair treatment, dissatisfaction, compensation requests, "
+        "and requests to speak with hotel management"
     ),
 
     "Reservations": (
-        "a hotel reservation complaint about booking a room, "
-        "reservation confirmation, cancellation, room availability, "
-        "or changing reservation dates"
+        "hotel booking and reservation problems such as "
+        "room booking, reservation confirmation, cancellation, "
+        "booking dates, room availability before arrival, "
+        "and reservation changes"
     )
 }
 
 UNCLEAR_LABEL = (
-    "an unclear complaint that does not describe a specific "
-    "hotel problem or service"
+    "a vague or unclear complaint that does not describe "
+    "a specific hotel problem or service"
 )
 
 MODEL_LABELS = list(DEPARTMENT_LABELS.values()) + [UNCLEAR_LABEL]
 
 
 # =========================================================
-# Text Cleaning
+# Arabic Text Normalization
 # =========================================================
 
 def normalize_text(value):
@@ -118,7 +126,7 @@ def normalize_text(value):
         str(value)
     ).lower().strip()
 
-    # Remove Arabic diacritics and elongation.
+    # Remove Arabic diacritics.
     text = re.sub(
         r"[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]",
         "",
@@ -127,7 +135,7 @@ def normalize_text(value):
 
     text = text.replace("ـ", "")
 
-    # Normalize Arabic letter variations.
+    # Normalize Arabic letters.
     replacements = {
         "أ": "ا",
         "إ": "ا",
@@ -144,7 +152,7 @@ def normalize_text(value):
     for old, new in replacements.items():
         text = text.replace(old, new)
 
-    # Convert Arabic and Persian digits to English digits.
+    # Convert Arabic and Persian numbers to English numbers.
     text = text.translate(
         str.maketrans(
             "٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹",
@@ -152,7 +160,7 @@ def normalize_text(value):
         )
     )
 
-    # Reduce repeated characters and remove extra symbols.
+    # Remove unnecessary symbols and repeated spaces.
     text = re.sub(r"(.)\1{2,}", r"\1\1", text)
     text = re.sub(r"[^\w\s]", " ", text)
     text = re.sub(r"\s+", " ", text).strip()
@@ -231,13 +239,14 @@ def clean_complaint(text):
 
     text = str(text)
 
-    # Remove email addresses and phone numbers.
+    # Remove email addresses.
     text = re.sub(
         r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b",
         " ",
         text
     )
 
+    # Remove phone numbers.
     text = re.sub(
         r"(?<!\w)(?:\+?966|0)?[0-9٠-٩۰-۹]{8,12}(?!\w)",
         " ",
@@ -255,8 +264,7 @@ def clean_complaint(text):
 def get_classifier():
 
     # Load the pretrained multilingual zero-shot model.
-    # The model can classify complaints without training
-    # a new model on a hotel-specific dataset.
+    # The model predicts a department without hotel-specific training.
 
     return pipeline(
         "zero-shot-classification",
@@ -266,97 +274,95 @@ def get_classifier():
 
 
 # =========================================================
-# AI Complaint Classification
+# AI Classification and Confidence Scores
 # =========================================================
 
-def get_department_scores(complaint):
+def analyze_complaint(complaint, language="Arabic"):
 
     text = clean_complaint(complaint)
 
-    if not text:
+    if not text or len(text.split()) < 2:
+
         return {
-            department: 0.0
-            for department in DEPARTMENTS
+            "department": NEEDS_REVIEW,
+            "confidence": 0.0,
+            "top_predictions": []
         }
 
     model = get_classifier()
 
+    # Ask the AI to compare the complaint with all department descriptions.
     result = model(
         text,
         candidate_labels=MODEL_LABELS,
         hypothesis_template="This hotel complaint is about {}.",
         multi_label=False
     )
+
+    predictions = []
+
+    # Convert the AI labels into the actual hotel department names.
+    for label, score in zip(
+        result["labels"],
+        result["scores"]
+    ):
+
+        department = NEEDS_REVIEW
+
+        for name, description in DEPARTMENT_LABELS.items():
+
+            if label == description:
+                department = name
+                break
+
+        predictions.append({
+            "department": department,
+            "confidence": round(float(score), 4),
+            "label": label
+        })
+
+    # The first result is the department with the highest AI score.
+    best = predictions[0]
+
+    # Return the prediction and its confidence score.
+    return {
+        "department": best["department"],
+        "confidence": best["confidence"],
+        "top_predictions": predictions[:5]
+    }
+
+
+def get_department_scores(complaint):
+
+    result = analyze_complaint(complaint)
 
     scores = {
         department: 0.0
         for department in DEPARTMENTS
     }
 
-    for label, score in zip(
-        result["labels"],
-        result["scores"]
-    ):
+    for prediction in result["top_predictions"]:
 
-        for department, description in DEPARTMENT_LABELS.items():
+        department = prediction["department"]
 
-            if label == description:
+        if department in scores:
 
-                scores[department] = float(score)
+            scores[department] = prediction["confidence"]
 
     return scores
 
 
 def classify_department(complaint, language="Arabic"):
 
-    text = clean_complaint(complaint)
-
-    if not text:
-        return NEEDS_REVIEW
-
-    model = get_classifier()
-
-    # The AI compares the complaint with all department descriptions.
-    # The department with the highest score is selected.
-
-    result = model(
-        text,
-        candidate_labels=MODEL_LABELS,
-        hypothesis_template="This hotel complaint is about {}.",
-        multi_label=False
-    )
-
-    best_label = result["labels"][0]
-    best_score = float(result["scores"][0])
-
-    # If the AI identifies the unclear complaint category,
-    # the complaint will be sent for human review.
-
-    if best_label == UNCLEAR_LABEL:
-        return NEEDS_REVIEW
-
-    # Find the department that matches the AI prediction.
-    for department, description in DEPARTMENT_LABELS.items():
-
-        if best_label == description:
-            return department
-
-    return NEEDS_REVIEW
-
-
-def analyze_complaint(complaint, language="Arabic"):
-
-    department = classify_department(
+    result = analyze_complaint(
         complaint,
         language
     )
 
-    return {
-        "department": department
-    }
+    return result["department"]
 
 
-# Compatibility function for the existing Streamlit application.
+# Compatibility function for the existing application.
 def start_worker(db_path=None):
     return None
 
@@ -392,11 +398,19 @@ if __name__ == "__main__":
 
     for complaint in tests:
 
-        predicted = classify_department(complaint)
+        result = analyze_complaint(complaint)
 
-        print(
-            f"Complaint: {complaint}\n"
-            f"Predicted Department: {predicted}\n"
-        )
+        print("\nComplaint:", complaint)
+        print("Predicted Department:", result["department"])
+        print("Confidence:", result["confidence"])
+
+        print("Top Predictions:")
+
+        for prediction in result["top_predictions"]:
+
+            print(
+                prediction["department"],
+                prediction["confidence"]
+            )
 
     print("=" * 60)
