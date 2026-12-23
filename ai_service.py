@@ -25,6 +25,7 @@ DEPARTMENTS = [
 NEEDS_REVIEW = "Needs Review"
 
 MODEL_NAME = "Horizon-Labs/multilingual-zeroshot-small"
+
 # Detailed descriptions help the AI distinguish hotel departments.
 
 DEPARTMENT_LABELS = {
