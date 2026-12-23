@@ -615,13 +615,34 @@ def save_complaint(
 
         # I use my AI classification function to find
         # which hotel department should receive the complaint.
-        ai_result = analyze_complaint(complaint_text, language)
+# Run AI classification and display the result for testing.
+        try:
+            ai_result = analyze_complaint(
+                complaint_text,
+                language
+            )
 
-        department = ai_result["department"]
+            st.success("AI model executed successfully")
+            st.write("Complaint:", complaint_text)
+            st.write("AI result:", ai_result)
 
-        st.write("AI Department:", department)
-        st.write("AI Confidence:", ai_result["confidence"])
-        st.write("AI Top Predictions:", ai_result["top_predictions"])
+            department = ai_result["department"]
+
+            st.write("AI Department:", department)
+            st.write("AI Confidence:", ai_result["confidence"])
+            st.write("AI Top Predictions:", ai_result["top_predictions"])
+
+        except Exception as error:
+            st.error("AI model failed")
+            st.exception(error)
+            raise
+
+        # Set the AI classification status.
+        ai_status = (
+            "Completed"
+            if department != NEEDS_REVIEW
+            else "Needs Review"
+        )
         # Check if the AI identified a department or needs manual review.
         ai_status = "Completed" if department != NEEDS_REVIEW else "Needs Review"
 
