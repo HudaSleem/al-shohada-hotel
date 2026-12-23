@@ -236,7 +236,10 @@ if __name__ == "__main__":
 
     print("\nAL SHOHADA HOTEL AI CLASSIFICATION TEST")
     print("=" * 70)
-
+    
+    print("Loading AI model...")
+    get_classifier()
+    print("AI model loaded successfully!")
     for complaint in tests:
         predicted = classify_department(complaint)
         print(f"{complaint}  -->  {predicted}")
