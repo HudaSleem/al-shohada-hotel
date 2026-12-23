@@ -4,10 +4,13 @@ from functools import lru_cache
 from transformers import pipeline
 
 # =========================================================
-# Al Shohada Hotel - AI Complaint Classification
-# Pretrained Multilingual Zero-Shot Classification Model
-# Model: MoritzLaurer/bge-m3-zeroshot-v2.0
+# Al Shohada Hotel - Hugging Face AI Complaint Classification
+# Pretrained Multilingual Zero-Shot Model
 # =========================================================
+
+MODEL_NAME = "Horizon-Labs/multilingual-zeroshot-small"
+
+NEEDS_REVIEW = "Needs Review"
 
 DEPARTMENTS = [
     "Maintenance",
@@ -23,81 +26,94 @@ DEPARTMENTS = [
     "Reservations"
 ]
 
-NEEDS_REVIEW = "Needs Review"
-
-MODEL_NAME = "MoritzLaurer/bge-m3-zeroshot-v2.0"
-
-# Department descriptions used by the AI to compare complaints.
-
+# Detailed descriptions help the AI distinguish hotel departments.
 DEPARTMENT_LABELS = {
-
     "Maintenance": (
-        "hotel room maintenance, repair, plumbing, "
-        "air conditioning, electricity, broken lights, "
-        "damaged doors, bathroom problems and water leaks"
+        "a hotel room repair problem such as broken air conditioning, "
+        "electricity, lights, plumbing, leaking water, broken toilet, "
+        "damaged furniture, malfunctioning equipment or a room defect"
     ),
 
     "Reception": (
-        "hotel front desk, check in, check out, "
-        "room keys, payment, billing and reception staff"
+        "a hotel front desk problem such as check in, check out, "
+        "room key, reception service, payment, billing, invoice "
+        "or reception employee service"
     ),
 
     "Parking": (
-        "hotel parking, vehicle access, valet service, "
-        "finding parking spaces and parking availability"
+        "a hotel parking problem such as unavailable parking spaces, "
+        "difficulty parking a car, vehicle access, valet parking "
+        "or parking attendant service"
     ),
 
     "Food and Beverage": (
-        "hotel restaurant, buffet, breakfast, dinner, "
-        "food quality, food taste, food cleanliness "
-        "and restaurant dining service"
+        "a hotel restaurant or buffet problem such as breakfast, "
+        "dinner, restaurant food, food quality, taste, cleanliness, "
+        "missing restaurant items or dining service"
     ),
 
     "Room Service": (
-        "food and beverage delivery to the guest room, "
-        "room service orders, towels, pillows, blankets, "
-        "water, room amenities and requested room items"
+        "a guest room service request or delivery problem such as "
+        "food delivered to the room, water, towels, pillows, blankets, "
+        "toiletries, room amenities or requested items not delivered"
     ),
 
     "Telephone and Central": (
-        "hotel room telephone, operator, central telephone, "
-        "unanswered hotel calls and wake up call service"
+        "a hotel telephone or operator problem such as a broken room phone, "
+        "unanswered calls to the hotel operator, central telephone service "
+        "or a wake up call not received"
     ),
 
     "Bell Desk": (
-        "hotel luggage, baggage, suitcases, bellboys, "
-        "luggage delivery, luggage storage and collection"
+        "a hotel luggage and baggage handling problem such as suitcases, "
+        "bags, luggage delivery, luggage storage, bellboy service "
+        "or luggage not brought to the room"
     ),
 
     "Laundry": (
-        "hotel laundry, washing clothes, ironing, "
-        "missing clothes, damaged garments and laundry delivery"
+        "a hotel laundry service problem such as washing clothes, ironing, "
+        "missing laundry, damaged clothing, delayed laundry delivery "
+        "or clothes not returned"
     ),
 
     "Information Technology": (
-        "hotel WiFi, internet connection, computer systems, "
-        "technical network problems, hotel software and printers"
+        "a hotel technology problem such as WiFi, internet connection, "
+        "network access, computer, printer, software, electronic system "
+        "or digital service malfunction"
     ),
 
     "Guest Relations": (
-        "guest dissatisfaction, complaints about staff behavior, "
-        "poor customer experience, unfair treatment, "
-        "compensation requests and management complaints"
+        "a guest relations problem involving general dissatisfaction, "
+        "staff behavior, rude treatment, poor hospitality, unfair treatment, "
+        "a complaint about hotel service, compensation or a request "
+        "to speak to hotel management"
     ),
 
     "Reservations": (
-        "hotel booking, room reservations, booking confirmation, "
-        "reservation cancellation, booking dates, "
-        "room availability before arrival and reservation changes"
+        "a hotel booking or reservation problem such as booking a room, "
+        "changing reservation dates, cancellation, booking confirmation, "
+        "room availability before arrival or a reservation mistake"
     )
 }
 
-UNCLEAR_LABEL = (
-    "a complaint that is unclear, vague, or does not describe "
-    "a specific hotel problem or service"
-)
+# Short English candidate labels for the model.
+MODEL_LABELS = {
+    "Maintenance": "a hotel room maintenance or repair problem",
+    "Reception": "a hotel reception or front desk service problem",
+    "Parking": "a hotel parking or valet service problem",
+    "Food and Beverage": "a hotel restaurant, buffet or food quality problem",
+    "Room Service": "a hotel guest room service or requested room items problem",
+    "Telephone and Central": "a hotel room telephone or operator service problem",
+    "Bell Desk": "a hotel luggage, baggage or bellboy service problem",
+    "Laundry": "a hotel laundry, washing or ironing service problem",
+    "Information Technology": "a hotel WiFi, internet or computer technology problem",
+    "Guest Relations": "a hotel guest dissatisfaction or staff behavior complaint",
+    "Reservations": "a hotel booking, reservation or cancellation problem"
+}
 
-MODEL_LABELS = list(DEPARTMENT_LABELS.values()) + [UNCLEAR_LABEL]
+UNCLEAR_LABEL = (
+    "a vague complaint that does not describe a specific hotel service problem"
+)
 
 
 # =========================================================
@@ -114,7 +130,6 @@ def normalize_text(value):
         str(value)
     ).lower().strip()
 
-    # Remove Arabic diacritics.
     text = re.sub(
         r"[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]",
         "",
@@ -123,7 +138,6 @@ def normalize_text(value):
 
     text = text.replace("ـ", "")
 
-    # Normalize Arabic letters.
     replacements = {
         "أ": "ا",
         "إ": "ا",
@@ -140,7 +154,6 @@ def normalize_text(value):
     for old, new in replacements.items():
         text = text.replace(old, new)
 
-    # Convert Arabic and Persian numbers into English numbers.
     text = text.translate(
         str.maketrans(
             "٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹",
@@ -148,12 +161,10 @@ def normalize_text(value):
         )
     )
 
-    # Remove repeated characters and unnecessary symbols.
     text = re.sub(r"(.)\1{2,}", r"\1\1", text)
     text = re.sub(r"[^\w\s]", " ", text)
     text = re.sub(r"\s+", " ", text).strip()
 
-    # Normalize common hotel expressions.
     replacements = {
         "ابغا": "ابغى",
         "ابي": "ابغى",
@@ -227,14 +238,12 @@ def clean_complaint(text):
 
     text = str(text)
 
-    # Remove email addresses.
     text = re.sub(
         r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b",
         " ",
         text
     )
 
-    # Remove phone numbers.
     text = re.sub(
         r"(?<!\w)(?:\+?966|0)?[0-9٠-٩۰-۹]{8,12}(?!\w)",
         " ",
@@ -245,7 +254,7 @@ def clean_complaint(text):
 
 
 # =========================================================
-# Load the Pretrained Hugging Face Model
+# Load Hugging Face Model
 # =========================================================
 
 @lru_cache(maxsize=1)
@@ -259,7 +268,7 @@ def get_classifier():
 
 
 # =========================================================
-# AI Classification
+# AI Complaint Classification
 # =========================================================
 
 def analyze_complaint(complaint, language="Arabic"):
@@ -276,17 +285,16 @@ def analyze_complaint(complaint, language="Arabic"):
 
     model = get_classifier()
 
-    # Compare the complaint with the hotel department descriptions.
+    # Classify the complaint using detailed hotel department labels.
     result = model(
         text,
-        candidate_labels=MODEL_LABELS,
-        hypothesis_template="This hotel complaint concerns {}.",
+        candidate_labels=list(MODEL_LABELS.values()),
+        hypothesis_template="This hotel complaint is about {}.",
         multi_label=False
     )
 
     predictions = []
 
-    # Map model descriptions back to department names.
     for label, score in zip(
         result["labels"],
         result["scores"]
@@ -294,14 +302,11 @@ def analyze_complaint(complaint, language="Arabic"):
 
         department = NEEDS_REVIEW
 
-        for name, description in DEPARTMENT_LABELS.items():
+        for name, description in MODEL_LABELS.items():
 
             if label == description:
                 department = name
                 break
-
-        if label == UNCLEAR_LABEL:
-            department = NEEDS_REVIEW
 
         predictions.append({
             "department": department,
@@ -317,11 +322,10 @@ def analyze_complaint(complaint, language="Arabic"):
             "top_predictions": []
         }
 
-    # Get the department with the highest prediction score.
     best = predictions[0]
 
-    # Avoid assigning unclear complaints automatically.
-    if best["department"] == NEEDS_REVIEW:
+    # Low confidence results are sent for manual review.
+    if best["confidence"] < 0.35:
 
         department = NEEDS_REVIEW
 
@@ -374,7 +378,6 @@ def classify_department(complaint, language="Arabic"):
     return result["department"]
 
 
-# Compatibility function for the existing application.
 def start_worker(db_path=None):
     return None
 
