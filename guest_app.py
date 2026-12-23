@@ -6,8 +6,7 @@ import base64
 import textwrap
 import html
 from supabase import create_client
-from ai_service import classify_department, NEEDS_REVIEW
-
+from ai_service import analyze_complaint, classify_department, NEEDS_REVIEW
 
 # =====================================================
 # 1. PAGE CONFIGURATION
@@ -616,8 +615,13 @@ def save_complaint(
 
         # I use my AI classification function to find
         # which hotel department should receive the complaint.
-        department = classify_department(complaint_text, language)
+        ai_result = analyze_complaint(complaint_text, language)
 
+        department = ai_result["department"]
+
+        st.write("AI Department:", department)
+        st.write("AI Confidence:", ai_result["confidence"])
+        st.write("AI Top Predictions:", ai_result["top_predictions"])
         # Check if the AI identified a department or needs manual review.
         ai_status = "Completed" if department != NEEDS_REVIEW else "Needs Review"
 
