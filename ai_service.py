@@ -3,9 +3,9 @@ import unicodedata
 from functools import lru_cache
 from transformers import pipeline
 
-# Al Shohada Hotel - Arabic/English complaint classification
-# نموذج Hugging Face متعدد اللغات، مع أمثلة توضيحية داخل أوصاف الأقسام.
-# لا يستخدم Gemini ولا يتطلب تدريبًا جديدًا.
+# Al Shohada Hotel - Hybrid Arabic/English complaint classification
+# Rule-based routing for clear complaints + Hugging Face zero-shot for ambiguous cases.
+# No Gemini. Public functions and return structure are kept compatible.
 
 MODEL_NAME = "Horizon-Labs/multilingual-zeroshot-small"
 NEEDS_REVIEW = "Needs Review"
@@ -16,77 +16,85 @@ DEPARTMENTS = [
     "Information Technology", "Guest Relations", "Reservations"
 ]
 
-# كل وصف يتضمن تعريف القسم وأمثلة مصنفة بالعربي والإنجليزي.
-# النموذج Zero-Shot؛ الأمثلة جزء من وصف المرشح وليست تدريبًا فعليًا.
+# Short, distinct descriptions for the zero-shot model.
 DEPARTMENT_LABELS = {
-    "Maintenance": (
-        "Maintenance department handles repair and faults in hotel room equipment, "
-        "air conditioning, electrical, lights, plumbing, leaking water, broken toilet or doors. "
-        "Examples: المكيف ما يبرد؛ فيه تسريب موية؛ اللمبة خربانة؛ "
-        "The air conditioner is not cooling; water is leaking; the room light is broken"
-    ),
-    "Reception": (
-        "Reception and front desk handles check in, check out, room keys, guest registration, "
-        "payments, hotel bills and reception procedures. "
-        "Examples: مفتاح الغرفة ما يفتح؛ خطأ في الفاتورة؛ تأخر تسجيل الدخول؛ "
-        "My room key does not work; there is an error in my bill; check-in took too long"
-    ),
-    "Parking": (
-        "Parking department handles parking spaces, access, vehicle entry and valet parking. "
-        "Examples: ما لقيت موقف لسيارتي؛ المواقف ممتلئة؛ "
-        "I cannot find a parking space; the hotel parking lot is full"
-    ),
-    "Food and Beverage": (
-        "Food and Beverage handles hotel restaurant, buffet, breakfast, lunch, dinner, "
-        "food quality, cold or spoiled food, restaurant cleanliness and dining service. "
-        "Examples: الأكل في المطعم بارد؛ الفطور سيئ؛ المطعم مو نظيف؛ "
-        "The restaurant food was cold; breakfast tasted bad; the restaurant was not clean"
-    ),
-    "Room Service": (
-        "Room Service handles guest room food delivery, in-room requests, towels, pillows, "
-        "blankets, bottled water, room amenities and room cleaning requests. "
-        "Examples: طلبت عشاء للغرفة وما وصل؛ ابغى مناشف؛ الغرفة تحتاج تنظيف؛ "
-        "I ordered dinner to my room but it never arrived; please bring towels; my room needs cleaning"
-    ),
-    "Telephone and Central": (
-        "Telephone and Central handles room telephone, operator, central calls, unanswered calls "
-        "and wake up calls. Examples: تلفون الغرفة ما يشتغل؛ السنترال ما يرد؛ "
-        "The room telephone is not working; nobody answered the operator"
-    ),
-    "Bell Desk": (
-        "Bell Desk handles luggage, baggage delivery, luggage storage, bellboy assistance "
-        "and baggage transportation. Examples: شنطي ما وصلت للغرفة؛ ابغى مساعدة في نقل العفش؛ "
-        "My luggage was not delivered to my room; I need help carrying my bags"
-    ),
-    "Laundry": (
-        "Laundry handles washing, ironing, collection and delivery of guest clothes, lost or damaged garments. "
-        "Examples: ملابسي ضاعت من المغسلة؛ رجعت الملابس متضررة؛ "
-        "My clothes were lost by the laundry; my clothes came back damaged"
-    ),
-    "Information Technology": (
-        "Information Technology handles hotel WiFi, internet, computer systems, software, printers "
-        "and network issues. Examples: الواي فاي يفصل؛ ما اقدر اتصل بشبكة الفندق؛ "
-        "The WiFi keeps disconnecting; I cannot connect to the hotel network"
-    ),
-    "Guest Relations": (
-        "Guest Relations handles complaints about employee behavior, rude staff, poor service, "
-        "guest dissatisfaction, unfair treatment and requests to speak to management. "
-        "Examples: الموظف تعامل معي بطريقة سيئة؛ ابغى أكلم المدير؛ الخدمة سيئة؛ "
-        "A staff member was rude; I want to speak to a manager; the service was poor"
-    ),
-    "Reservations": (
-        "Reservations handles room booking, booking confirmation, cancellation, changing dates, "
-        "availability and booking errors. Examples: ابغى اغير تاريخ الحجز؛ ما وصلني تأكيد الحجز؛ "
-        "حجزي انلغى بالغلط؛ I want to change my booking date; I did not receive confirmation"
-    )
+    "Maintenance": "Maintenance / الصيانة: repair or malfunction of air conditioning, lights, plumbing, doors, bathroom fixtures, and room equipment / أعطال المكيفات والإنارة والسباكة والأبواب وتجهيزات الغرف",
+    "Reception": "Reception / الاستقبال: check-in, check-out, room keys, guest registration, reception billing and payment / إجراءات الدخول والخروج ومفاتيح الغرف والتسجيل وفواتير الاستقبال",
+    "Parking": "Parking / مواقف السيارات: parking spaces, vehicle access and valet parking / المواقف ودخول السيارات وخدمة صف السيارات",
+    "Food and Beverage": "Food and Beverage / الأغذية والمشروبات: restaurant, buffet, breakfast, food quality, food temperature and restaurant cleanliness / المطعم والبوفيه والفطور وجودة الطعام وحرارته ونظافة المطعم",
+    "Room Service": "Room Service / خدمة الغرف: food delivery to rooms, towels, pillows, blankets, water, room amenities and room cleaning requests / توصيل الطعام للغرف وطلبات المناشف والمخدات والبطانيات والمياه وتنظيف الغرف",
+    "Telephone and Central": "Telephone and Central / الهاتف والسنترال: room telephone, hotel operator, central calls and wake-up calls / هاتف الغرفة والسنترال ومكالمات الفندق وطلبات الإيقاظ",
+    "Bell Desk": "Bell Desk / مكتب حمل الأمتعة: luggage delivery, luggage storage and help carrying bags / توصيل الأمتعة وحفظها والمساعدة في حمل الحقائب",
+    "Laundry": "Laundry / المغسلة: washing, ironing, collection, delivery, lost or damaged guest clothes / غسل وكي واستلام وتسليم ملابس النزلاء وفقدانها أو تلفها",
+    "Information Technology": "Information Technology / تقنية المعلومات: hotel WiFi, internet, computer, printer, software and network problems / الواي فاي والإنترنت والحواسيب والطابعات والبرامج ومشاكل الشبكة",
+    "Guest Relations": "Guest Relations / علاقات النزلاء: guest dissatisfaction, rude staff, poor treatment, service complaints and escalation to management / عدم رضا النزلاء وسوء تعامل الموظفين والشكاوى من الخدمة وطلب المدير",
+    "Reservations": "Reservations / الحجوزات: room booking, confirmation, cancellation, availability and changing booking dates / حجز الغرف وتأكيد الحجز وإلغاؤه وتوفر الغرف وتغيير تواريخ الحجز"
 }
 
-UNCLEAR_LABEL = (
-    "an unclear complaint with insufficient information to identify a hotel department, "
-    "for example عندي مشكلة or I have a problem"
-)
-MODEL_LABELS = list(DEPARTMENT_LABELS.values()) + [UNCLEAR_LABEL]
-
+# Strong phrase rules are checked before the AI model. Phrases are normalized first.
+# Keep patterns specific so a mere mention of a department does not override complaint meaning.
+RULES = [
+    ("Maintenance", [
+        r"\bair condition(?:er|ing)?\b.*\b(?:not working|broken|not cooling|doesn.t work)\b",
+        r"\b(?:ac|a c)\b.*\b(?:not working|broken|not cooling)\b",
+        r"\b(?:المكيف|مكيف|التكييف|التكييفات)\b.*\b(?:ما يشتغل|ما يبرد|خربان|عطلان|متعطل|ما يشتغل)\b",
+        r"\b(?:تسريب|تسرب|تهريب)\b.*\b(?:موية|ماء|الماء)\b",
+        r"\b(?:لمبه|لمبة|light|lights)\b.*\b(?:خربانه|خربان|broken|not working)\b",
+        r"\b(?:الحمام|مرحاض|toilet|shower|حنفيه|سيفون|بلاعه)\b.*\b(?:خربان|مسدود|تسريب|broken|blocked|leaking|not working)\b",
+        r"\bmaintenance\b"
+    ]),
+    ("Guest Relations", [
+        r"\b(?:rude|unprofessional|bad attitude|treated me badly|poor treatment|disrespectful)\b",
+        r"\b(?:موظف|الموظف|موظفه|الموظفه|عامل|العمال)\b.*\b(?:وقح|سيء التعامل|تعامل|ما احترم|غير محترم)\b",
+        r"\b(?:كان|كانت)\b.*\b(?:وقح|وقحه|سيء|سيئه)\b",
+        r"\b(?:ابغى|اريد)\b.*\b(?:اكلم|اتكلم مع)\b.*\b(?:المدير|مدير)\b",
+        r"\bguest relations\b"
+    ]),
+    ("Reception", [
+        r"\b(?:reception|front desk)\b.*\b(?:check in|check out|key|card|bill|payment|booking)\b",
+        r"\b(?:room key|key card)\b.*\b(?:not working|does not work|broken)\b",
+        r"\b(?:مفتاح|كرت|بطاقه)\b.*\b(?:الغرفه|الغرفة)\b.*\b(?:ما يفتح|ما تفتح|ما يشتغل|عطلان)\b",
+        r"\b(?:تسجيل الدخول|تسجيل الخروج|الاستقبال)\b.*\b(?:تأخر|مشكل|خطأ)\b"
+    ]),
+    ("Reservations", [
+        r"\b(?:change|modify|cancel|confirm)\b.*\b(?:reservation|booking|booking date|room booking)\b",
+        r"\b(?:reservation|booking)\b.*\b(?:cancelled|canceled|confirmation|wrong date|change)\b",
+        r"\b(?:تغيير|تغير|تعديل|الغاء|إلغاء|تأكيد)\b.*\b(?:الحجز|حجزي|موعد الحجز)\b",
+        r"\b(?:حجزي|الحجز)\b.*\b(?:انلغى|ملغي|ما تأكد|خطأ|تاريخ غلط)\b"
+    ]),
+    ("Parking", [
+        r"\b(?:parking|car park|parking lot)\b.*\b(?:full|space|spot|no space|cannot find|problem)\b",
+        r"\b(?:موقف|المواقف|مواقف السيارات|باركنق|باركينج)\b.*\b(?:ما فيه|ممتلئ|ممتلئه|ما لقيت|مشكله)\b"
+    ]),
+    ("Food and Beverage", [
+        r"\b(?:restaurant|buffet|breakfast|lunch|dinner)\b.*\b(?:cold|bad|poor|dirty|unclean|spoiled|wrong|late)\b",
+        r"\b(?:food|meal|meal in restaurant)\b.*\b(?:cold|bad|poor|spoiled|wrong)\b",
+        r"\b(?:المطعم|البوفيه|الفطور|الغداء|العشاء|الاكل|الأكل)\b.*\b(?:بارد|سيء|مو كويس|مو نظيف|وسخ|خربان|تأخر)\b"
+    ]),
+    ("Room Service", [
+        r"\b(?:room service)\b.*\b(?:late|missing|not arrived|wrong|request)\b",
+        r"\b(?:ordered|order)\b.*\b(?:to my room|room service)\b.*\b(?:not arrived|late|missing)\b",
+        r"\b(?:مناشف|منشفه|مخده|مخدات|بطانيه|موية|ماء)\b.*\b(?:ابغى|احتاج|ناقص|ما وصل|ما جابوا)\b",
+        r"\b(?:الغرفه|الغرفة)\b.*\b(?:تحتاج تنظيف|مو نظيفه|وسخه|ما تنظفت)\b"
+    ]),
+    ("Telephone and Central", [
+        r"\b(?:room telephone|room phone|hotel phone|operator|central)\b.*\b(?:not working|does not work|no answer|broken)\b",
+        r"\b(?:تلفون الغرفه|هاتف الغرفه|السنترال|الاوبريتر)\b.*\b(?:ما يشتغل|ما يرد|ما يجاوب|عطلان)\b"
+    ]),
+    ("Bell Desk", [
+        r"\b(?:luggage|baggage|bags)\b.*\b(?:not delivered|missing|lost|carry|help)\b",
+        r"\b(?:شنط|شنطتي|العفش|الحقائب)\b.*\b(?:ما وصلت|ما وصل|ضاعت|نقل|مساعده)\b"
+    ]),
+    ("Laundry", [
+        r"\b(?:laundry)\b.*\b(?:lost|damaged|late|missing|not returned)\b",
+        r"\b(?:clothes|clothing|shirt|dress)\b.*\b(?:laundry|washing|ironing)\b.*\b(?:lost|damaged|missing)\b",
+        r"\b(?:ملابس|ملابسي|الغسيل|المغسله)\b.*\b(?:ضاعت|تضررت|تلفت|ما رجعت|تأخر)\b"
+    ]),
+    ("Information Technology", [
+        r"\b(?:wifi|wi fi|internet|network)\b.*\b(?:not working|disconnect|slow|cannot connect|no connection)\b",
+        r"\b(?:الواي فاي|واي فاي|الانترنت|الشبكه)\b.*\b(?:يفصل|ما يشتغل|بطيء|ما يتصل|ضعيف)\b"
+    ])
+]
 
 def normalize_text(value):
     if value is None:
@@ -106,8 +114,7 @@ def normalize_text(value):
     text = re.sub(r"(.)\1{2,}", r"\1\1", text)
     text = re.sub(r"[^\w\s]", " ", text)
     text = re.sub(r"\s+", " ", text).strip()
-
-    arabic_replacements = {
+    replacements_words = {
         "ابغا": "ابغى", "ابي": "ابغى", "ابيك": "ابغى", "عايز": "ابغى",
         "مويا": "موية", "مويه": "موية", "مياة": "مياه",
         "وايفاي": "واي فاي", "وي فاي": "واي فاي",
@@ -128,126 +135,97 @@ def normalize_text(value):
         "سيكيورتي": "security", "سكورتي": "security",
         "ريزرفيشن": "reservations", "رزرفيشن": "reservations",
         "فود اند بفريج": "food and beverage",
-        "اوبريتر": "operator", "اوبريتور": "operator"
+        "اوبريتر": "operator", "اوبريتور": "operator",
+        "الاستقبال": "استقبال", "الغرفة": "الغرفه", "الغرف": "الغرفه",
+        "سيئ": "سيء", "سيئه": "سيء", "وقح": "وقح"
     }
-    for old, new in arabic_replacements.items():
+    for old, new in replacements_words.items():
         text = re.sub(r"(?<!\w)" + re.escape(old) + r"(?!\w)", new, text)
     return text
-
 
 def clean_complaint(text):
     if not text:
         return ""
     text = str(text)
-    text = re.sub(
-        r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b", " ", text
-    )
-    text = re.sub(
-        r"(?<!\w)(?:\+?966|0)?[0-9٠-٩۰-۹]{8,12}(?!\w)", " ", text
-    )
+    text = re.sub(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b", " ", text)
+    text = re.sub(r"(?<!\w)(?:\+?966|0)?[0-9٠-٩۰-۹]{8,12}(?!\w)", " ", text)
     return normalize_text(text)
 
+def _rule_classify(text):
+    for department, patterns in RULES:
+        for pattern in patterns:
+            if re.search(pattern, text, flags=re.IGNORECASE):
+                return department
+    # Short, unmistakable single-topic complaints
+    exact_terms = {
+        "Maintenance": ["المكيف ما يبرد", "air condition not working", "air conditioning not working"],
+        "Information Technology": ["wifi", "واي فاي", "internet"],
+        "Parking": ["parking", "موقف سيارتي"],
+        "Reservations": ["تغيير الحجز", "change reservation", "change booking"],
+        "Laundry": ["laundry", "المغسله"],
+        "Bell Desk": ["luggage", "baggage", "شنطتي"],
+        "Telephone and Central": ["room phone", "room telephone", "تلفون الغرفه"],
+    }
+    for department, terms in exact_terms.items():
+        if any(term in text for term in terms):
+            return department
+    return None
 
 @lru_cache(maxsize=1)
 def get_classifier():
-    # نموذج صغير لتقليل وقت وحجم التنزيل في Streamlit Cloud.
-    return pipeline(
-        "zero-shot-classification",
-        model=MODEL_NAME,
-        device=-1
-    )
-
+    return pipeline("zero-shot-classification", model=MODEL_NAME, device=-1)
 
 def analyze_complaint(complaint, language="Arabic"):
     text = clean_complaint(complaint)
     if not text or len(text.split()) < 2:
+        return {"department": NEEDS_REVIEW, "confidence": 0.0, "top_predictions": []}
+
+    rule_department = _rule_classify(text)
+    if rule_department:
         return {
-            "department": NEEDS_REVIEW,
-            "confidence": 0.0,
-            "top_predictions": []
+            "department": rule_department,
+            "confidence": 0.98,
+            "top_predictions": [{"department": rule_department, "confidence": 0.98, "source": "rules"}]
         }
 
     try:
-        model = get_classifier()
-        result = model(
+        result = get_classifier()(
             text,
-            candidate_labels=MODEL_LABELS,
-            hypothesis_template="This hotel complaint concerns {}.",
+            candidate_labels=list(DEPARTMENT_LABELS.values()),
+            hypothesis_template="This hotel complaint is mainly about {}.",
             multi_label=False
         )
     except Exception as exc:
-        # تظهر تفاصيل الخطأ في Streamlit logs ولا نخفي فشل تحميل النموذج.
         print(f"Hugging Face model error: {exc}")
-        return {
-            "department": NEEDS_REVIEW,
-            "confidence": 0.0,
-            "top_predictions": [],
-            "error": str(exc)
-        }
+        return {"department": NEEDS_REVIEW, "confidence": 0.0, "top_predictions": [], "error": str(exc)}
 
-    predictions = []
-    for label, score in zip(result["labels"], result["scores"]):
-        department = NEEDS_REVIEW
-        for name, description in DEPARTMENT_LABELS.items():
-            if label == description:
-                department = name
-                break
-        if label == UNCLEAR_LABEL:
-            department = NEEDS_REVIEW
-        predictions.append({
-            "department": department,
-            "confidence": round(float(score), 4),
-            "label": label
-        })
-
+    reverse_labels = {description: name for name, description in DEPARTMENT_LABELS.items()}
+    predictions = [
+        {"department": reverse_labels.get(label, NEEDS_REVIEW), "confidence": round(float(score), 4), "label": label}
+        for label, score in zip(result["labels"], result["scores"])
+    ]
     if not predictions:
-        return {
-            "department": NEEDS_REVIEW,
-            "confidence": 0.0,
-            "top_predictions": []
-        }
+        return {"department": NEEDS_REVIEW, "confidence": 0.0, "top_predictions": []}
 
     best = predictions[0]
-    return {
-        "department": best["department"],
-        "confidence": best["confidence"],
-        "top_predictions": predictions[:5]
-    }
+    # Avoid confident-looking guesses when the model scores are close or low.
+    second_score = predictions[1]["confidence"] if len(predictions) > 1 else 0.0
+    if best["confidence"] < 0.35 or (best["confidence"] - second_score) < 0.04:
+        return {"department": NEEDS_REVIEW, "confidence": best["confidence"], "top_predictions": predictions[:5]}
 
+    return {"department": best["department"], "confidence": best["confidence"], "top_predictions": predictions[:5]}
 
 def get_department_scores(complaint):
     result = analyze_complaint(complaint)
     scores = {department: 0.0 for department in DEPARTMENTS}
-    for prediction in result["top_predictions"]:
-        department = prediction["department"]
+    for prediction in result.get("top_predictions", []):
+        department = prediction.get("department")
         if department in scores:
-            scores[department] = prediction["confidence"]
+            scores[department] = prediction.get("confidence", 0.0)
     return scores
-
 
 def classify_department(complaint, language="Arabic"):
     return analyze_complaint(complaint, language)["department"]
 
-
 def start_worker(db_path=None):
     return None
-
-
-if __name__ == "__main__":
-    tests = [
-        "المكيف ما يبرد", "The air conditioner is not cooling",
-        "الحمام يحتاج تنظيف", "The bathroom needs cleaning",
-        "طلبت عشاء للغرفة وما وصل", "I ordered dinner to my room but it never arrived",
-        "الواي فاي يفصل", "The WiFi keeps disconnecting",
-        "ملابسي ضاعت من المغسلة", "My clothes were lost by the laundry",
-        "ما لقيت موقف لسيارتي", "I cannot find a parking space",
-        "ابغى اغير تاريخ الحجز", "I want to change my reservation date",
-        "موظف الاستقبال تعامل معي بطريقة سيئة", "The receptionist was rude to me",
-        "تلفون الغرفة ما يشتغل", "The room telephone is not working",
-        "شنطي ما وصلت للغرفة", "My luggage was not delivered to my room",
-        "عندي مشكلة", "I have a problem"
-    ]
-    print("Testing Hugging Face model:", MODEL_NAME)
-    for complaint in tests:
-        print("\\nComplaint:", complaint)
-        print("Result:", analyze_complaint(complaint))
