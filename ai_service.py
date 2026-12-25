@@ -173,11 +173,30 @@ def clean_complaint(text):
 
 @lru_cache(maxsize=1)
 def get_classifier():
-    return pipeline(
-        "zero-shot-classification",
-        model=MODEL_NAME,
-        device=-1
-    )
+    """
+    تحميل نموذج Hugging Face.
+    إذا ظهر 401 فغالبًا توجد مشكلة صلاحية/وصول من Hugging Face،
+    وليست مشكلة في نص الشكوى أو أوصاف الأقسام.
+    """
+    try:
+        return pipeline(
+            "zero-shot-classification",
+            model=MODEL_NAME,
+            device=-1
+        )
+    except Exception as exc:
+        error_text = str(exc)
+
+        if "401" in error_text or "Unauthorized" in error_text:
+            raise RuntimeError(
+                "تعذر الوصول إلى نموذج Hugging Face (401 Unauthorized). "
+                "تحققي من أن النموذج عام وأن Hugging Face يسمح بتنزيل ملفاته. "
+                "لم يتم تغيير اسم النموذج أو تجاوز صلاحياته."
+            ) from exc
+
+        raise RuntimeError(
+            f"فشل تحميل نموذج Hugging Face: {error_text}"
+        ) from exc
 
 
 # =========================================================
@@ -194,7 +213,18 @@ def analyze_complaint(complaint, language="Arabic"):
             "top_predictions": []
         }
 
-    model = get_classifier()
+    try:
+        model = get_classifier()
+    except Exception as exc:
+        # نرجع Needs Review بدل انهيار واجهة التطبيق بسبب فشل تحميل النموذج.
+        # يمكن الاطلاع على تفاصيل الخطأ في سجلات Streamlit.
+        print(f"AI model loading failed: {exc}")
+        return {
+            "department": NEEDS_REVIEW,
+            "confidence": 0.0,
+            "top_predictions": [],
+            "error": str(exc)
+        }
 
     # النموذج يقارن الشكوى بأوصاف الأقسام التي تتضمن أمثلة.
     # قالب Zero-Shot يظل جملة فرضية، وليس محادثة Few-Shot.
