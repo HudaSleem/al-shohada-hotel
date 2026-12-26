@@ -807,12 +807,14 @@ def dashboard(client):
     if st.sidebar.button("تحديث البيانات", use_container_width=True):
         st.rerun()
 
-    try:
-        complaints = assign_display_numbers(load_complaints(client))
-    except Exception as error:
-        st.error("تعذر تحميل الشكاوي من Supabase.")
-        st.caption(str(error))
-        st.stop()
+    complaints = load_complaints(client)
+
+    updated, errors = reclassify_pending_complaints(client, complaints)
+
+    if updated > 0:
+        complaints = load_complaints(client)
+
+    complaints = assign_display_numbers(complaints)
 
     # This part shows the complaint numbers and department statistics.
     # OVERVIEW
