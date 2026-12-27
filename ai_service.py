@@ -4,10 +4,12 @@ from functools import lru_cache
 from transformers import pipeline
 
 MODEL_NAME = "Horizon-Labs/multilingualzeroshot-base"
+
 NEEDS_REVIEW = "Needs Review"
 
 DEPARTMENTS = [
     "Maintenance",
+    "Housekeeping",
     "Reception",
     "Parking",
     "Food and Beverage",
@@ -17,127 +19,248 @@ DEPARTMENTS = [
     "Laundry",
     "Information Technology",
     "Guest Relations",
-    "Reservations",
+    "Reservations"
 ]
 
 DEPARTMENT_LABELS = {
     "Maintenance": (
-        "technical faults, broken equipment, air conditioning, plumbing leaks, "
-        "electrical problems, broken lights, locks, showers, and repairs"
+        "Hotel maintenance department, technical repair problems, broken equipment, "
+        "air conditioner not cooling, AC not working, weak cooling, hot room, "
+        "heating problems, water leaking, leaking pipes, water dripping, plumbing faults, "
+        "blocked drains, clogged sinks, broken toilet, toilet flush not working, "
+        "broken shower, no hot water, weak water pressure, electrical problems, "
+        "power outage, broken lights, lights not working, faulty electrical sockets, "
+        "broken door, door not closing, damaged lock, broken window, broken furniture, "
+        "damaged equipment, broken television, refrigerator not cooling, elevator breakdown, "
+        "technical noise, equipment malfunction, repair request, room facilities not working. "
+        "Problems requiring repair and technical maintenance rather than cleaning. "
+        "قسم الصيانة، أعطال المكيف، المكيف لا يبرد، التكييف خربان، الغرفة حارة، "
+        "تسريب المياه، المواسير تسرب، السيفون لا يعمل، المرحاض معطل، انسداد الصرف، "
+        "المغسلة مسدودة، الدش خربان، الماء الساخن لا يعمل، ضعف ضغط الماء، "
+        "الكهرباء لا تعمل، اللمبات خربانة، الأفياش لا تعمل، الباب مكسور، القفل خربان، "
+        "الشباك مكسور، التلفزيون لا يعمل، الثلاجة لا تبرد، المصعد معطل، الأجهزة خربانة، "
+        "مشاكل تحتاج إصلاح فني وصيانة وليست تنظيف"
     ),
+
+    "Housekeeping": (
+        "Hotel housekeeping department, room cleaning, bathroom cleaning, dirty room, "
+        "messy room, room needs tidying, room needs arranging, room not clean, "
+        "dirty bathroom, bathroom needs cleaning, toilet cleaning, dirty toilet, "
+        "dirty sink, dirty bathtub, dirty shower, dirty floor, dusty room, dust on furniture, "
+        "dirty mirrors, dirty windows, stains on furniture, dirty bed, unmade bed, "
+        "dirty sheets, used bed linen, changing sheets, changing towels, dirty towels, "
+        "used towels, room preparation, cleaning after previous guests, trash not removed, "
+        "bad smell caused by lack of cleaning, room cleanliness, bathroom hygiene, "
+        "cleaning request, housekeeping service, room organization and tidiness. "
+        "Cleanliness and room arrangement problems, not technical equipment repair. "
+        "قسم التدبير المنزلي، تنظيف الغرف، الغرفة تحتاج تنظيف، الغرفة تحتاج ترتيب، "
+        "الغرفة غير نظيفة، الحمام يحتاج تنظيف، الحمام متسخ، المرحاض وسخ، "
+        "المغسلة متسخة، البانيو متسخ، الدش يحتاج تنظيف، الأرضية متسخة، الغبار، "
+        "المرايا متسخة، الأثاث متسخ، السرير غير مرتب، الشراشف متسخة، "
+        "تغيير الشراشف، تغيير المناشف، المناشف مستعملة، تجهيز الغرفة، "
+        "تنظيف الغرفة بعد النزيل السابق، عدم إزالة النفايات، الروائح الناتجة عن عدم النظافة، "
+        "النظافة والترتيب ومشاكل تنظيف الغرف والحمامات وليست الأعطال الفنية"
+    ),
+
     "Reception": (
-        "front desk, check in, check out, room keys, guest registration, "
-        "hotel bills, payment, and reception procedures"
+        "Hotel reception and front desk department, check in, check out, guest registration, "
+        "room assignment at arrival, room key collection, key card issuance, reception delays, "
+        "waiting at the front desk, reception staff assistance, guest registration problems, "
+        "incorrect guest information, room access card not issued, payment at reception, "
+        "hotel bills, incorrect hotel charges, deposit handling at reception, "
+        "payment processing, billing disputes, front desk procedures, arrival service, "
+        "departure service, check in problems, check out problems and reception operations. "
+        "Problems with front desk service and hotel registration, not room booking before arrival. "
+        "قسم الاستقبال، تسجيل الدخول، تسجيل الخروج، تسجيل النزلاء، توزيع الغرف عند الوصول، "
+        "استلام مفتاح الغرفة، إصدار بطاقة الدخول، تأخير الاستقبال، الانتظار عند الاستقبال، "
+        "مساعدة موظف الاستقبال، مشاكل تسجيل البيانات، بيانات النزيل خاطئة، "
+        "عدم إصدار بطاقة الغرفة، الدفع عند الاستقبال، الفواتير، المبالغ المحسوبة بالخطأ، "
+        "التأمين عند الاستقبال، إجراءات الدخول والخروج ومشاكل خدمات مكتب الاستقبال"
     ),
+
     "Parking": (
-        "hotel parking, unavailable parking spaces, valet service, "
-        "vehicle access, and finding a parking space"
+        "Hotel parking department, parking facilities, no available parking spaces, "
+        "parking area full, difficulty finding a parking spot, parking entrance problems, "
+        "parking exit problems, vehicle access, parking tickets, parking instructions, "
+        "valet parking, car retrieval, car movement, parking attendants, parking staff behavior "
+        "related to parking service, car waiting, vehicle location, parking space reservation, "
+        "parking congestion, guest vehicle assistance and parking service complaints. "
+        "قسم المواقف، مواقف الفندق، عدم توفر مواقف، المواقف ممتلئة، صعوبة إيجاد موقف، "
+        "مشاكل مدخل المواقف، مشاكل الخروج بالسيارة، دخول السيارات، تذاكر المواقف، "
+        "الإرشاد للمواقف، خدمة الفاليت، استلام السيارة، تحريك السيارات، "
+        "موظفو المواقف، ازدحام المواقف، مساعدة النزيل في السيارة وشكاوى خدمة المواقف"
     ),
+
     "Food and Beverage": (
-        "restaurant, buffet, breakfast, lunch, dinner, food quality, "
-        "cold or spoiled food, dining service, and restaurant staff"
+        "Hotel Food and Beverage department, hotel restaurant, buffet, breakfast, lunch, "
+        "dinner, restaurant food, food quality, food taste, cold food, hot food, spoiled food, "
+        "undercooked food, overcooked food, stale food, bad food, food variety, missing buffet "
+        "items, incorrect restaurant order, restaurant order mistakes, restaurant service, "
+        "restaurant staff, dining tables, dirty restaurant, restaurant cleanliness, "
+        "restaurant hygiene, food presentation, restaurant prices, restaurant opening hours, "
+        "dining experience, food allergies communicated to restaurant, restaurant complaints. "
+        "Food served in the restaurant or buffet, not delivery to guest rooms. "
+        "قسم الأغذية والمشروبات، المطعم، البوفيه، الفطور، الغداء، العشاء، "
+        "جودة الطعام، طعم الأكل، الطعام بارد، الطعام فاسد، الطعام غير ناضج، "
+        "الطعام مطبوخ زيادة، الأكل سيء، تنوع الطعام، نقص أصناف البوفيه، "
+        "طلب المطعم خاطئ، خدمة المطعم، موظفو المطعم، طاولات الطعام، "
+        "المطعم متسخ، نظافة المطعم، جودة تقديم الطعام، أسعار المطعم، "
+        "مواعيد المطعم وتجربة تناول الطعام داخل المطعم أو البوفيه وليس توصيل الغرف"
     ),
+
     "Room Service": (
-        "guest room service, food delivery to the room, towels, pillows, "
-        "blankets, water, room amenities, room cleaning, bathroom cleaning, "
-        "dirty toilet, dust, messy room, tidying, bed making, and changing sheets"
+        "Hotel room service department, food delivery to guest rooms, beverage delivery "
+        "to rooms, room service orders, guest requests for items brought to the room, "
+        "room order not delivered, delayed room service, missing room order, wrong room order, "
+        "cold food delivered to room, extra towels requested for room, extra pillows, "
+        "extra blankets, bottled water, ice, toiletries, soap, shampoo, room supplies, "
+        "room amenities, additional hangers, additional bedding, requests to bring items "
+        "to the room, room service menu, room delivery staff, room service response delays, "
+        "room service requests and delivery complaints. "
+        "Requests for delivery and supplies inside the guest room, not restaurant dining. "
+        "قسم خدمة الغرف، توصيل الطعام للغرفة، توصيل المشروبات، طلبات الغرف، "
+        "طلب لم يصل، طلب متأخر، الطلب ناقص، الطلب وصل غلط، الطعام بارد عند التوصيل، "
+        "مناشف إضافية، مخدات إضافية، بطانيات، ماء، ثلج، أدوات النظافة، صابون، شامبو، "
+        "مستلزمات الغرفة، علاقات الملابس، أغطية إضافية، طلب إحضار أغراض للغرفة، "
+        "قائمة خدمة الغرف، تأخر موظف خدمة الغرف، طلبات التوصيل ومشاكل توفير مستلزمات الغرفة"
     ),
+
     "Telephone and Central": (
-        "room telephone, hotel operator, central phone service, wake up calls, "
-        "unanswered calls, and telephone problems"
+        "Hotel telephone and central switchboard department, room telephone not working, "
+        "broken room phone, telephone line disconnected, phone cannot make calls, "
+        "phone cannot receive calls, internal hotel calls, hotel operator, central operator, "
+        "unanswered calls to hotel departments, call transfer problems, wake up call requests, "
+        "wake up call not received, telephone communication problems, room phone service, "
+        "hotel switchboard, guest unable to contact reception by phone, telephone service delays. "
+        "قسم الهاتف والسنترال، تلفون الغرفة لا يعمل، هاتف الغرفة خربان، "
+        "انقطاع خط الهاتف، الهاتف لا يتصل، الهاتف لا يستقبل مكالمات، المكالمات الداخلية، "
+        "الأوبريتر، السنترال، عدم الرد على اتصالات أقسام الفندق، تحويل المكالمات، "
+        "طلب الإيقاظ، عدم وصول مكالمة الإيقاظ، مشاكل التواصل عبر الهاتف، "
+        "عدم قدرة النزيل على الاتصال بالاستقبال من هاتف الغرفة"
     ),
+
     "Bell Desk": (
-        "luggage, suitcases, baggage delivery, luggage storage, bellboy, "
-        "and baggage assistance"
+        "Hotel bell desk and luggage services, luggage handling, baggage transportation, "
+        "suitcases, luggage delivery to guest rooms, bags not delivered, delayed baggage, "
+        "lost luggage, luggage collection, luggage storage, carrying bags, helping guests "
+        "with suitcases, bellboy assistance, baggage trolley, luggage transfer, baggage "
+        "handling at arrival, baggage handling at departure, luggage service delays, "
+        "guest belongings transportation and bell desk assistance. "
+        "قسم حمل الحقائب، خدمة الشنط، نقل الأمتعة، توصيل الشنط للغرف، "
+        "الشنط لم تصل، تأخر الحقائب، ضياع الأمتعة، جمع الحقائب، تخزين الشنط، "
+        "حمل الشنط، مساعدة النزلاء في الحقائب، عامل الحقائب، عربة الأمتعة، "
+        "نقل الحقائب عند الوصول والمغادرة، تأخر خدمة الأمتعة ومساعدة قسم حمل الحقائب"
     ),
+
     "Laundry": (
-        "washing and ironing clothes, laundry collection, delayed laundry, "
-        "lost clothes, and damaged garments"
+        "Hotel guest laundry department, washing guest clothes, ironing guest clothes, "
+        "dry cleaning, laundry collection, laundry delivery, clothes not returned, "
+        "lost clothing, missing clothing items, damaged clothes during washing, "
+        "clothes returned dirty, laundry delay, laundry service not completed, "
+        "ironing requests, garment cleaning, laundry prices, laundry service quality, "
+        "laundry stains, damaged fabric, laundry bags, clothing collection from guest rooms, "
+        "laundry delivery to guest rooms and guest clothing care. "
+        "قسم مغسلة ملابس النزلاء، غسل الملابس، كي الملابس، التنظيف الجاف، "
+        "استلام الغسيل، توصيل الملابس، الملابس لم ترجع، ضياع الملابس، نقص الملابس، "
+        "تلف الملابس أثناء الغسيل، الملابس رجعت متسخة، تأخر الغسيل، "
+        "عدم اكتمال خدمة الغسيل، طلبات الكي، تنظيف الملابس، أسعار المغسلة، "
+        "جودة الغسيل، بقع الملابس، تلف القماش، أكياس الغسيل، استلام الملابس من الغرفة "
+        "وتوصيلها والعناية بملابس النزلاء"
     ),
+
     "Information Technology": (
-        "hotel internet, WiFi, network connection, computer systems, "
-        "software, printers, and digital system problems"
+        "Hotel Information Technology department, hotel WiFi, wireless internet, "
+        "internet connection problems, slow internet, no internet access, WiFi password, "
+        "network disconnection, computer systems, hotel software, digital systems, "
+        "system errors, application errors, printer problems, computers not working, "
+        "network outage, electronic check in systems, hotel management system, "
+        "technical problems with hotel computers, digital service failures, "
+        "network connectivity and information systems. "
+        "قسم تقنية المعلومات، واي فاي الفندق، الإنترنت، ضعف الإنترنت، انقطاع الإنترنت، "
+        "كلمة مرور الواي فاي، انقطاع الشبكة، أنظمة الكمبيوتر، برامج الفندق، "
+        "الأنظمة الرقمية، أخطاء النظام، أخطاء التطبيقات، مشاكل الطابعات، "
+        "الكمبيوتر لا يعمل، تعطل الشبكة، أنظمة التسجيل الإلكتروني، "
+        "نظام إدارة الفندق، مشاكل أجهزة الكمبيوتر، فشل الخدمات الرقمية ومشاكل الشبكة"
     ),
+
     "Guest Relations": (
-        "rude staff, employee behavior, poor customer service, guest dissatisfaction, "
-        "unfair treatment, complaints to management, and guest experience"
+        "Hotel Guest Relations department, guest dissatisfaction, general hotel complaints, "
+        "rude employee, disrespectful staff, bad employee behavior, staff treated guest badly, "
+        "poor customer service, employee ignored guest, staff not helpful, unfair treatment, "
+        "guest experience complaint, complaint about hotel service, request to speak to manager, "
+        "request to contact hotel management, request for compensation, refund request due to "
+        "poor service, repeated unresolved complaint, special guest concern, room dissatisfaction, "
+        "guest unhappy with room size, request to change room for satisfaction reasons, "
+        "complaint about service quality, complaint escalation, guest recovery and general "
+        "complaints that do not belong to a specific operational department. "
+        "قسم علاقات النزلاء، عدم رضا النزيل، شكوى عامة عن الفندق، موظف وقح، "
+        "موظف غير محترم، سوء تعامل الموظفين، الموظف تعامل معي بشكل سيء، "
+        "خدمة عملاء سيئة، الموظف تجاهل النزيل، الموظف لا يساعد، معاملة غير عادلة، "
+        "شكوى عن تجربة الإقامة، شكوى عن خدمة الفندق، طلب التحدث مع المدير، "
+        "طلب التواصل مع الإدارة، طلب تعويض، طلب استرجاع مبلغ بسبب سوء الخدمة، "
+        "شكوى متكررة لم تحل، مشكلة خاصة بالنزيل، عدم الرضا عن الغرفة، "
+        "الغرفة صغيرة والنزيل يريد تغييرها، شكوى عن جودة الخدمة وتصعيد الشكاوى"
     ),
+
     "Reservations": (
-        "hotel bookings, reservation confirmation, cancellation, changing booking dates, "
-        "room availability, and reservation errors"
-    ),
+        "Hotel reservations department, room booking, hotel reservation, booking request, "
+        "booking confirmation, reservation not confirmed, booking not found, reservation "
+        "record missing, booking dates, changing reservation dates, booking modification, "
+        "reservation cancellation, cancellation confirmation, duplicate booking, incorrect "
+        "booking details, room unavailable despite reservation, booking website problems, "
+        "reservation payment before arrival, booking price, room availability before arrival, "
+        "reservation errors, booking information changes, booking made for wrong dates, "
+        "reservation not registered and problems with booking before guest check in. "
+        "قسم الحجوزات، حجز غرفة، حجز الفندق، طلب حجز، تأكيد الحجز، الحجز غير مؤكد، "
+        "الحجز غير موجود، بيانات الحجز مفقودة، تواريخ الحجز، تغيير تاريخ الحجز، "
+        "تعديل الحجز، إلغاء الحجز، تأكيد الإلغاء، حجز مكرر، معلومات الحجز خاطئة، "
+        "الغرفة غير متوفرة رغم الحجز، مشاكل موقع الحجز، دفع الحجز قبل الوصول، "
+        "سعر الحجز، توفر الغرف قبل الوصول، أخطاء الحجوزات، تغيير معلومات الحجز، "
+        "الحجز بتاريخ خاطئ ومشاكل الحجز قبل تسجيل دخول النزيل"
+    )
 }
 
-UNCLEAR_LABEL = "an unclear complaint without enough information to identify a department"
+UNCLEAR_LABEL = (
+    "An unclear, incomplete, vague or ambiguous hotel complaint that does not provide "
+    "enough information to identify the responsible department, a general statement "
+    "without a specific problem, or a complaint whose meaning cannot be determined. "
+    "شكوى غير واضحة أو ناقصة أو مبهمة لا تحتوي على معلومات كافية لتحديد القسم المسؤول، "
+    "أو كلام عام بدون مشكلة محددة أو شكوى لا يمكن فهم معناها"
+)
+
 MODEL_LABELS = list(DEPARTMENT_LABELS.values()) + [UNCLEAR_LABEL]
 
 
-def normalize_text(value):
-    if value is None:
+def normalize_text(text):
+    if text is None:
         return ""
 
-    text = unicodedata.normalize("NFKC", str(value)).lower().strip()
+    text = unicodedata.normalize("NFKC", str(text)).lower().strip()
 
-    # Remove Arabic diacritics and decorative elongation.
-    text = re.sub(r"[\u064b-\u065f\u0670\u06d6-\u06ed]", "", text)
-    text = text.replace("\u0640", "")
+    text = re.sub(
+        r"[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]",
+        "",
+        text
+    )
 
-    # Normalize common Arabic letter variations.
-    text = text.translate(str.maketrans({
-        "أ": "ا", "إ": "ا", "آ": "ا", "ٱ": "ا",
-        "ى": "ي", "ئ": "ي", "ؤ": "و", "ة": "ه",
-        "ک": "ك", "ی": "ي",
-    }))
+    text = text.replace("ـ", "")
 
-    # Normalize Arabic and Persian numerals to English numerals.
-    text = text.translate(str.maketrans(
-        "٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹",
-        "01234567890123456789"
-    ))
-
-    # Reduce exaggerated repeated letters and standardize punctuation/spaces.
-    text = re.sub(r"(.)\1{2,}", r"\1\1", text)
-    text = re.sub(r"[^\w\s]", " ", text)
-    text = re.sub(r"\s+", " ", text).strip()
-
-    # Common Saudi Arabic wording and hotel-related spelling variants.
     replacements = {
-        "ابغا": "ابغى",
-        "ابي": "ابغى",
-        "عايز": "ابغى",
-        "الحمامات": "حمام",
-        "حمامات": "حمام",
-        "التواليت": "حمام",
-        "المرحاض": "حمام",
-        "مراحيض": "حمام",
-        "الغرفة": "غرفه",
-        "غرفتي": "غرفه",
-        "غرفه": "غرفه",
-        "متسخه": "وسخه",
-        "وسخه": "وسخ",
-        "قذره": "وسخ",
-        "نظيفه": "نظيف",
-        "تنظيف": "نظافه",
-        "نظف": "نظافه",
-        "ترتب": "ترتيب",
-        "رتب": "ترتيب",
-        "مويه": "مياه",
-        "موية": "مياه",
-        "وايفاي": "واي فاي",
-        "واي فاي": "واي فاي",
-        "تواليت": "حمام",
-        "مناشف": "منشفه",
-        "فوط": "منشفه",
-        "مخدات": "مخده",
-        "بطانيات": "بطانيه",
-        "مكيفات": "مكيف",
-        "حجوزات": "حجز",
+        "أ": "ا",
+        "إ": "ا",
+        "آ": "ا",
+        "ٱ": "ا",
+        "ى": "ي",
+        "ة": "ه"
     }
 
     for old, new in replacements.items():
-        text = re.sub(r"(?<!\w)" + re.escape(old) + r"(?!\w)", new, text)
+        text = text.replace(old, new)
 
-    return text
+    text = re.sub(r"[^\w\s]", " ", text)
+    text = re.sub(r"\s+", " ", text)
+
+    return text.strip()
 
 
 def clean_complaint(text):
@@ -145,90 +268,20 @@ def clean_complaint(text):
         return ""
 
     text = str(text)
+
     text = re.sub(
         r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b",
         " ",
-        text,
+        text
     )
+
     text = re.sub(
         r"(?<!\w)(?:\+?966|0)?[0-9٠-٩۰-۹]{8,12}(?!\w)",
         " ",
-        text,
+        text
     )
+
     return normalize_text(text)
-
-
-# Direct matching handles clear everyday complaints before the model fallback.
-# These rules are written in normal Arabic and English, not corrupted encoding.
-CLEAR_INTENT_PATTERNS = {
-    "Room Service": [
-        r"(حمام|حمامه|دوره المياه|الحمام).{0,50}(تنظيف|نظافه|وسخ|متسخ|قذر|مو نظيف|غير نظيف)",
-        r"(تنظيف|نظافه|وسخ|متسخ|قذر|مو نظيف|غير نظيف).{0,50}(حمام|حمامه|دوره المياه|الحمام)",
-        r"(غرفه|غرفتي|الغرفه).{0,50}(ترتيب|تنظيف|نظافه|وسخ|غبار|مبهدله|مو نظيف|غير نظيف)",
-        r"(ترتيب|تنظيف|نظافه|وسخ|غبار|مبهدله|مو نظيف|غير نظيف).{0,50}(غرفه|غرفتي|الغرفه|سرير)",
-        r"(مناشف|منشفه|مخده|مخدات|بطانيه|بطانيات|مياه|مويه|اغراض الغرفه)",
-        r"(ابغى|ابغي|احتاج|طلبت|جيب|توصيل).{0,35}(مناشف|منشفه|مخده|مخدات|بطانيه|بطانيات|مياه|مويه)",
-        r"(bathroom|toilet|room|bed|sheets|towels).{0,45}(clean|dirty|messy|tidy|dust|cleaning|needs cleaning)",
-        r"(clean|dirty|messy|tidy|dust|cleaning|needs cleaning).{0,45}(bathroom|toilet|room|bed|sheets|towels)",
-        r"(room service|room).{0,35}(cleaning|tidying|dirty|messy|not clean|needs cleaning)",
-        r"(extra towels|extra pillow|blanket|water|food|dinner|breakfast).{0,35}(room|deliver|missing|not delivered)",
-    ],
-    "Maintenance": [
-        r"(مكيف|التكييف).{0,40}(خربان|عطلان|ما يبرد|لا يبرد|ما يشتغل|عطل|حار)",
-        r"(تسريب|تهريب|ينقط|ينزل ماء|ماسوره|سباكه|حنفيه|بلاعه|سيفون).{0,40}(ماء|مياه|حمام|مغسله|غرفه)?",
-        r"(لمبه|نور|اضاءه|فيش|كهرباء|باب|قفل|دش|سخان|مصعد).{0,35}(خربان|ما يشتغل|لا يعمل|مكسور|عطل|معطل)",
-        r"(air conditioner|ac|heater|light|lamp|door lock|shower|elevator).{0,40}(broken|not working|does not work|not cooling|leaking|faulty)",
-        r"(broken|not working|does not work|not cooling|leaking|faulty).{0,40}(air conditioner|ac|heater|light|lamp|door lock|shower|elevator)",
-    ],
-    "Reservations": [
-        r"(حجز|الحجز).{0,40}(تغيير|الغاء|إلغاء|تعديل|تأكيد|تاريخ)",
-        r"(تغيير|الغاء|إلغاء|تعديل|تأكيد|ابغى اغير|ابغى اعدل).{0,40}(حجز|الحجز|تاريخ الحجز)",
-        r"(reservation|booking).{0,40}(change|cancel|confirm|date|modify|availability)",
-        r"(change|cancel|confirm|modify).{0,40}(reservation|booking|booking date)",
-    ],
-    "Information Technology": [
-        r"(واي فاي|wifi|wi fi|انترنت|الانترنت|شبكه|الشبكه).{0,35}(يفصل|ضعيف|ما يشتغل|لا يعمل|مقطوع|بطيء|ما فيه)",
-        r"(wifi|wi fi|internet|network).{0,35}(disconnect|slow|not working|no connection|weak)",
-    ],
-    "Telephone and Central": [
-        r"(هاتف|التلفون|تلفون|سنترال).{0,35}(ما يشتغل|لا يعمل|ما يرد|لا يرد|عطل)",
-        r"(room phone|telephone|operator|central).{0,35}(not working|no answer|broken|fault)",
-    ],
-    "Parking": [
-        r"(موقف|مواقف|باركنق|باركينج).{0,35}(ما فيه|ما لقيت|ممتلئ|مشكل|صعب)",
-        r"(ما لقيت|ما فيه|ما حصلت|ممتلئ).{0,25}(موقف|مواقف|باركنق|باركينج)",
-        r"(parking|car park).{0,35}(full|no space|unavailable|problem)",
-    ],
-    "Laundry": [
-        r"(ملابس|ملابسي|غسيل الملابس|المغسله).{0,35}(ضاعت|تأخرت|ما رجعت|تلفت|غسيل)",
-        r"(laundry|clothes).{0,35}(lost|delayed|damaged|washing|ironing)",
-    ],
-    "Food and Beverage": [
-        r"(مطعم|بوفيه|فطور|غداء|عشاء|اكل|الاكل|الطعام).{0,35}(بارد|سيء|مو طيب|مو لذيذ|ناقص|جودته|نظيف)",
-        r"(food|restaurant|buffet|breakfast|lunch|dinner).{0,35}(cold|bad|poor|tasteless|quality|missing)",
-    ],
-    "Reception": [
-        r"(استقبال|ريسبشن|مفتاح الغرفه|فاتوره|الفاتوره|دفع).{0,35}(مشكله|ما يشتغل|خطا|غلط|تأخير|مفقود)",
-        r"(reception|front desk|room key|bill|payment).{0,35}(problem|error|wrong|missing|delayed|not working)",
-    ],
-    "Guest Relations": [
-        r"(موظف|الموظف|موظفه|الموظفه|استقبال).{0,50}(سيء|سيئ|وقح|ما احترم|تعامل سيء|اسلوب سيء|بطريقه سيئه)",
-        r"(تعامل|اسلوب|خدمه).{0,40}(سيء|سيئ|وقح|سيئه|ما عجبني)",
-        r"(staff|employee|receptionist).{0,35}(rude|unprofessional|bad attitude|poor treatment)",
-    ],
-    "Bell Desk": [
-        r"(شنطه|شنطتي|شنط|عفش|اغراضي|حقائبي).{0,35}(ما وصلت|لم تصل|ضاعت|تأخرت|للغرفه)",
-        r"(luggage|suitcase|bags).{0,35}(not delivered|lost|delayed|missing)",
-    ],
-}
-
-
-def _clear_intent_department(text):
-    for department, patterns in CLEAR_INTENT_PATTERNS.items():
-        for pattern in patterns:
-            if re.search(pattern, text, flags=re.IGNORECASE):
-                return department
-    return None
 
 
 @lru_cache(maxsize=1)
@@ -236,105 +289,83 @@ def get_classifier():
     return pipeline(
         "zero-shot-classification",
         model=MODEL_NAME,
-        device=-1,
+        device=-1
     )
 
 
 def analyze_complaint(complaint, language="Arabic"):
     text = clean_complaint(complaint)
 
-    if not text:
+    if not text or len(text.split()) < 2:
         return {
             "department": NEEDS_REVIEW,
             "confidence": 0.0,
-            "top_predictions": [],
+            "top_predictions": []
         }
 
-    direct_department = _clear_intent_department(text)
-    if direct_department:
-        return {
-            "department": direct_department,
-            "confidence": 0.98,
-            "top_predictions": [{
-                "department": direct_department,
-                "confidence": 0.98,
-                "ai_confidence": 0.98,
-                "weight_score": 0.0,
-                "label": "clear complaint intent matched",
-            }],
-        }
+    try:
+        result = get_classifier()(
+            text,
+            candidate_labels=MODEL_LABELS,
+            hypothesis_template="This hotel complaint concerns {}.",
+            multi_label=False
+        )
 
-    vague_phrases = [
-        "عندي مشكله",
-        "في مشكله",
-        "مشكله بالفندق",
-        "الخدمه سيئه",
-        "i have a problem",
-        "there is a problem",
-        "bad service",
-        "not good",
-    ]
-    if any(phrase in text for phrase in vague_phrases):
-        return {
-            "department": NEEDS_REVIEW,
-            "confidence": 0.0,
-            "top_predictions": [],
-        }
+        predictions = []
 
-    if len(text.split()) < 2:
-        return {
-            "department": NEEDS_REVIEW,
-            "confidence": 0.0,
-            "top_predictions": [],
-        }
-
-    model = get_classifier()
-    result = model(
-        text,
-        candidate_labels=MODEL_LABELS,
-        hypothesis_template="This hotel complaint is about {}.",
-        multi_label=False,
-    )
-
-    predictions = []
-    for label, score in zip(result["labels"], result["scores"]):
-        department = NEEDS_REVIEW
-
-        for name, description in DEPARTMENT_LABELS.items():
-            if label == description:
-                department = name
-                break
-
-        if label == UNCLEAR_LABEL:
+        for label, score in zip(result["labels"], result["scores"]):
             department = NEEDS_REVIEW
 
-        predictions.append({
-            "department": department,
-            "confidence": round(float(score), 4),
-            "label": label,
-        })
+            for name, description in DEPARTMENT_LABELS.items():
+                if label == description:
+                    department = name
+                    break
 
-    if not predictions:
+            if label == UNCLEAR_LABEL:
+                department = NEEDS_REVIEW
+
+            predictions.append({
+                "department": department,
+                "confidence": round(float(score), 4),
+                "label": label
+            })
+
+        if not predictions:
+            return {
+                "department": NEEDS_REVIEW,
+                "confidence": 0.0,
+                "top_predictions": []
+            }
+
+        best = predictions[0]
+
+        return {
+            "department": best["department"],
+            "confidence": best["confidence"],
+            "top_predictions": predictions[:5]
+        }
+
+    except Exception as exc:
+        print("Hugging Face classification failed:", str(exc))
+
         return {
             "department": NEEDS_REVIEW,
             "confidence": 0.0,
-            "top_predictions": [],
+            "top_predictions": []
         }
-
-    best = predictions[0]
-    return {
-        "department": best["department"],
-        "confidence": best["confidence"],
-        "top_predictions": predictions[:5],
-    }
 
 
 def get_department_scores(complaint):
     result = analyze_complaint(complaint)
-    scores = {department: 0.0 for department in DEPARTMENTS}
+
+    scores = {
+        department: 0.0
+        for department in DEPARTMENTS
+    }
 
     for prediction in result["top_predictions"]:
         department = prediction["department"]
+
         if department in scores:
             scores[department] = prediction["confidence"]
 
@@ -342,7 +373,10 @@ def get_department_scores(complaint):
 
 
 def classify_department(complaint, language="Arabic"):
-    return analyze_complaint(complaint, language)["department"]
+    return analyze_complaint(
+        complaint,
+        language
+    )["department"]
 
 
 def start_worker(db_path=None):
@@ -350,29 +384,30 @@ def start_worker(db_path=None):
 
 
 if __name__ == "__main__":
-    test_complaints = [
+
+    tests = [
+        "الحمام يحتاج تنظيف",
         "الحمامات تحتاج تنظيف",
         "الغرفة تحتاج ترتيب",
-        "الحمام وسخ",
-        "الغرفة فيها غبار",
+        "الغرفة تحتاج تنظيف",
         "المكيف ما يبرد",
-        "ابغى مناشف اضافية",
         "طلبت عشاء للغرفة وما وصل",
         "الواي فاي يفصل",
-        "ملابسي ضاعت من المغسلة",
-        "ما لقيت موقف لسيارتي",
-        "ابغى اغير تاريخ الحجز",
         "موظف الاستقبال تعامل معي بطريقة سيئة",
-        "تلفون الغرفة ما يشتغل",
-        "شنطتي ما وصلت للغرفة",
-        "عندي مشكلة",
+        "The bathroom needs cleaning",
+        "The room needs tidying",
+        "The air conditioner is not cooling",
+        "I have a problem"
     ]
 
-    print("اختبار تصنيف شكاوى فندق الشهداء")
-    print("=" * 50)
-    for complaint in test_complaints:
+    print("Al Shohada Hotel Complaint Classification")
+
+    get_classifier()
+
+    for complaint in tests:
         result = analyze_complaint(complaint)
-        print("الشكوى:", complaint)
-        print("القسم:", result["department"])
-        print("الثقة:", result["confidence"])
-        print("-" * 50)
+
+        print("Complaint:", complaint)
+        print("Department:", result["department"])
+        print("Confidence:", result["confidence"])
+        print("Top Predictions:", result["top_predictions"])
