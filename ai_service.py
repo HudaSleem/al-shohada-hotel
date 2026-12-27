@@ -352,35 +352,18 @@ def analyze_complaint(complaint):
             "confidence": 0.0,
         }
 
-    sorted_scores = sorted(
-        scores.items(),
-        key=lambda item: item[1],
-        reverse=True
+    best_department = max(
+        scores,
+        key=scores.get
     )
 
-    best_department, best_score = sorted_scores[0]
-
-    second_score = (
-        sorted_scores[1][1]
-        if len(sorted_scores) > 1
-        else 0.0
-    )
-
-    # Low confidence or close department scores require review.
-    if best_score < 0.35 or (
-        best_score - second_score < 0.05
-    ):
-        department = NEEDS_REVIEW
-    else:
-        department = best_department
+    best_score = scores[best_department]
 
     return {
-        "department": department,
+        "department": best_department,
         "scores": scores,
         "confidence": best_score,
     }
-
-
 # ---------------------------------------------------------
 # Background worker
 # ---------------------------------------------------------
