@@ -587,6 +587,7 @@ def upload_complaint_image(uploaded_file, complaint_id):
 # =====================================================
 
 # This function handles the complaint before saving it to the database.
+# Save the complaint first without waiting for AI classification.
 def save_complaint(
     guest,
     complaint_text,
@@ -596,46 +597,68 @@ def save_complaint(
     complaint_id
 ):
 
-    # Start with an empty image path in case no image is attached.
     image_path = None
 
-    # Get the current date and time in UTC.
     complaint_date = datetime.now(
         timezone.utc
     ).isoformat()
 
     try:
 
-        # Upload the attached image if the guest provided one.
+        # Upload the guest image if one was attached.
         if uploaded_file is not None:
             image_path = upload_complaint_image(
                 uploaded_file,
                 complaint_id
             )
 
-        # I use my AI classification function to find
-        # which hotel department should receive the complaint.
-# Run AI classification and display the result for testing.
-        try:
-            ai_result = analyze_complaint(
-                complaint_text,
-                language
-            )
+        # Save the complaint immediately with a pending AI status.
+        record = {
+            "complaint_ref": complaint_id,
+            "guest_name": guest.get("name", ""),
+            "mobile": guest.get("phone", ""),
+            "room": guest.get("room", ""),
+            "room_number": guest.get("room", ""),
+            "language": language,
+            "complaint": complaint_text,
 
-            st.success("AI model executed successfully")
-            st.write("Complaint:", complaint_text)
-            st.write("AI result:", ai_result)
+            # AI classification will be completed by the background worker.
+            "department": NEEDS_REVIEW,
+            "ai_status": "Pending AI Analysis",
+            "analysis_error": None,
 
-            department = ai_result["department"]
+            "responsible_person": responsible_person,
+            "image_path": image_path,
 
-            st.write("AI Department:", department)
-            st.write("AI Confidence:", ai_result["confidence"])
-            st.write("AI Top Predictions:", ai_result["top_predictions"])
+            "status": "New",
+            "assigned_to": None,
+            "manager_notes": None,
 
-        except Exception as error:
-            st.error("AI model failed")
-            st.exception(error)
-            raise
+            "created_at": complaint_date,
+            "updated_at": complaint_date
+        }
+
+        # Insert the complaint before running the AI model.
+        response = supabase.table(
+            "complaints"
+        ).insert(record).execute()
+
+        # Return success as soon as the complaint is saved.
+        return True
+
+    except Exception:
+
+        # Remove the uploaded image if database saving fails.
+        if image_path:
+            try:
+                supabase.storage.from_(
+                    BUCKET_NAME
+                ).remove([image_path])
+
+            except Exception:
+                pass
+
+        raise
 
         # Set the AI classification status.
         ai_status = (
