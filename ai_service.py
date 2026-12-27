@@ -412,6 +412,43 @@ def classify_obvious_department(text):
     # not isolated words. This improves dialect coverage while leaving English
     # patterns and the Hugging Face fallback intact.
 
+    # Resolve Housekeeping vs Maintenance by identifying the reported action:
+    # cleaning/appearance means Housekeeping; failure/damage/leak means Maintenance.
+    # These specific patterns run before broader department patterns.
+
+    # Housekeeping: the item is dirty, dusty, or needs cleaning.
+    if has_any(
+        "الحمام يحتاج تنظيف", "الحمامات تحتاج تنظيف", "دوره المياه تحتاج تنظيف",
+        "المرحاض يحتاج تنظيف", "الحمام متسخ", "الحمام وسخ", "الحمام مو نظيف",
+        "المغسله تحتاج تنظيف", "البانيو يحتاج تنظيف", "الدش يحتاج تنظيف",
+        "المكيف يحتاج تنظيف", "فلتر المكيف يحتاج تنظيف", "المكيف مليان غبار",
+        "الباب يحتاج تنظيف", "الباب متسخ", "الباب وسخ", "الباب عليه بقع",
+        "الشباك يحتاج تنظيف", "الارض تحتاج تنظيف", "الارضيه تحتاج تنظيف",
+        "فيه غبار", "عليه غبار", "عليها غبار", "بقع على", "وسخ على",
+        "dirty bathroom", "bathroom needs cleaning", "toilet needs cleaning",
+        "shower needs cleaning", "air conditioner needs cleaning",
+        "dusty air conditioner", "dirty door", "door needs cleaning",
+        "dirty window", "dust on", "stains on"
+    ):
+        return "Housekeeping"
+
+    # Maintenance: the item is broken, leaking, blocked, or not functioning.
+    if has_any(
+        "الحمام فيه تسريب", "الحمام يسرب", "المغسله تسرب", "المغسله مسدوده",
+        "الحنفيه تسرب", "الحنفيه تنقط", "السيفون خربان", "السيفون ما يسحب",
+        "السيفون ما يشتغل", "الدش خربان", "الدش ما يشتغل", "الدش ما يطلع ماء",
+        "المكيف خربان", "المكيف ما يشتغل", "المكيف ما يبرد", "المكيف يطلع هواء حار",
+        "باب مكسور", "الباب مكسور", "الباب ما يقفل", "القفل خربان",
+        "الشباك مكسور", "الشباك ما يقفل", "اللمبه خربانه", "النور ما يشتغل",
+        "فيه تسريب ماء", "فيه تهريب ماء", "ماسوره مكسوره",
+        "broken bathroom fixture", "bathroom is leaking", "sink is leaking",
+        "sink is blocked", "toilet is broken", "toilet won't flush",
+        "shower is broken", "air conditioner is broken", "ac is not cooling",
+        "broken door", "door will not close", "broken lock",
+        "broken window", "light is not working", "water pipe is leaking"
+    ):
+        return "Maintenance"
+
     # Arabic housekeeping phrasing: room/bathroom cleanliness and arranging.
     if has_any(
         "الحمام يبغاله تنظيف", "الحمام يبغى تنظيف", "الحمام يحتاج يتنظف",
