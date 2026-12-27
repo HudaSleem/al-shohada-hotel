@@ -1,10 +1,10 @@
-# Used to build the web application and create its user interface.
+# Used to create the web application interfaces.
 streamlit
 
-# Used to organize, manage, and analyze complaint data.
+# Used to organize and analyze complaint data.
 pandas
 
-# Used to create interactive charts and display data visually.
+# Used to create interactive charts and visualize data.
 plotly
 
 # Used to load environment variables from a .env file.
@@ -13,17 +13,23 @@ python-dotenv
 # Used to send HTTP requests and communicate with external services.
 requests
 
-# Used to create and format Excel files, including adding images.
+# Used to create and format Excel reports, including images.
 openpyxl
 
 # Used to connect the application to Supabase and manage stored data.
 supabase
 
-# Used to connect the system to Google's Gemini AI models for complaint analysis and classification.
-google-genai
-
+# Used to load and run the AI model for Zero-Shot Classification.
 transformers>=4.40.0
+
+# Used as the deep learning framework for running the AI model.
 torch
+
+# Used to access models and resources from Hugging Face.
 huggingface-hub
+
+# Used for text tokenization in multilingual models.
 sentencepiece
-gliclass
+
+# Used to support efficient text processing in the model.
+tiktoken
