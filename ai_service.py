@@ -1,22 +1,10 @@
-# I imported re to handle text patterns such as removing contact details,
-# cleaning punctuation, and replacing spelling variations in guest complaints.
-import re
-
-# This library helps standardize Unicode text so similar characters
-# are represented consistently before the complaint reaches the AI model.
-import unicodedata
-
-# lru_cache stores loaded models so they are initialized only once.
-from functools import lru_cache
-
-# Hugging Face pipeline loads pretrained translation and zero-shot AI models.
-from transformers import pipeline
-
-
-# =========================================================
 # Al Shohada Hotel - AI Complaint Classification
 # Arabic Translation + Hugging Face Zero-Shot AI
-# =========================================================
+
+import re
+import unicodedata
+from functools import lru_cache
+from transformers import pipeline
 
 MODEL_NAME = "Horizon-Labs/multilingual-zeroshot-base"
 TRANSLATION_MODEL_NAME = "Helsinki-NLP/opus-mt-ar-en"
@@ -40,70 +28,58 @@ DEPARTMENTS = [
 
 DEPARTMENT_LABELS = {
     "Maintenance": (
-        "technical faults, broken equipment and repair problems "
-        "inside hotel rooms and bathrooms, air conditioner not cooling "
-        "or not working, water leaking from pipes or plumbing, broken toilet, "
-        "faulty shower, broken sink, electrical problems, lights not working, "
-        "damaged doors and locks, equipment replacement and technical repairs. "
-        "Not routine room cleaning, dust removal or general room tidiness"
+        "technical faults, broken equipment and repair problems, air conditioner not cooling, "
+        "water leaking, plumbing faults, broken toilet, faulty shower, electrical problems, "
+        "lights not working, damaged doors and locks. Not routine cleaning or room tidiness"
     ),
     "Housekeeping": (
-        "hotel room cleaning, bathroom cleaning, dirty toilet that needs cleaning, "
-        "dirty floors, dust on furniture, dirty mirrors, dirty sheets and bed linen, "
-        "making beds, changing used towels, cleaning the room, room tidiness "
-        "and maintaining room cleanliness. Not broken air conditioners, plumbing "
-        "faults, water leaks, electrical failures or equipment repairs"
+        "room cleaning, bathroom cleaning, dirty toilet, dirty floors, dust, dirty mirrors, "
+        "dirty sheets and bed linen, making beds, changing used towels, cleaning and tidiness. "
+        "Not broken equipment or technical repairs"
     ),
     "Reception": (
-        "hotel reception and front desk services, check in, check out, room keys, "
-        "guest registration, payment problems, hotel bills and reception procedures"
+        "front desk, check in, check out, room keys, guest registration, payment problems, "
+        "hotel bills and reception procedures"
     ),
     "Parking": (
-        "hotel parking services, unavailable parking spaces, parking access, "
-        "vehicle entry, valet parking and problems finding a parking space"
+        "parking services, unavailable parking spaces, parking access, vehicle entry, valet "
+        "parking and finding a parking space"
     ),
     "Food and Beverage": (
-        "food quality and dining in the hotel restaurant, buffet, breakfast, lunch, "
-        "dinner, spoiled food, cold food, restaurant cleanliness, food taste "
-        "and restaurant staff service"
+        "food quality, hotel restaurant, buffet, breakfast, lunch, dinner, spoiled or cold food, "
+        "restaurant cleanliness and restaurant staff service"
     ),
     "Room Service": (
-        "delivering food orders to the guest room, room service requests, "
-        "missing towels, pillows, blankets, bottled water, room amenities "
-        "and missing room supplies"
+        "delivering food orders to guest rooms, room service requests, missing towels, pillows, "
+        "blankets, bottled water, room amenities and room supplies"
     ),
     "Telephone and Central": (
-        "hotel room telephone not working, operator services, central telephone "
-        "calls, unanswered calls, wake up calls and telephone communication problems"
+        "room telephone not working, operator services, central telephone calls, unanswered "
+        "calls and wake up calls"
     ),
     "Bell Desk": (
-        "hotel luggage and baggage handling, suitcases not delivered to the room, "
-        "luggage storage, luggage collection, bellboy assistance and baggage transportation"
+        "hotel luggage and baggage handling, suitcases not delivered, luggage storage, bellboy "
+        "assistance and baggage transportation"
     ),
     "Laundry": (
-        "washing and ironing guest clothes, laundry collection and delivery, "
-        "lost clothes, damaged garments, clothes not returned and laundry service delays"
+        "washing and ironing guest clothes, laundry collection and delivery, lost clothes, "
+        "damaged garments and laundry service delays"
     ),
     "Information Technology": (
-        "hotel internet and WiFi connection problems, computer systems, technical "
-        "software errors, printers, hotel digital systems and network connectivity problems"
+        "hotel internet and WiFi problems, computer systems, software errors, printers, "
+        "digital systems and network connectivity"
     ),
     "Guest Relations": (
-        "complaints about hotel employee behavior, rude staff, poor customer service, "
-        "guest dissatisfaction, unfair treatment, requests to speak to management, "
-        "compensation requests and general guest experience"
+        "complaints about employee behavior, rude staff, poor customer service, guest "
+        "dissatisfaction, unfair treatment, management requests and compensation"
     ),
     "Reservations": (
-        "hotel room booking and reservations, booking confirmation, reservation "
-        "cancellation, changing booking dates, room availability, booking errors "
-        "and reservation modifications"
+        "room booking, booking confirmation, reservation cancellation, changing booking dates, "
+        "room availability, booking errors and reservation modifications"
     )
 }
 
-UNCLEAR_LABEL = (
-    "an unclear complaint without enough information "
-    "to identify a specific hotel department or service"
-)
+UNCLEAR_LABEL = "an unclear hotel complaint without enough information to identify a department"
 MODEL_LABELS = list(DEPARTMENT_LABELS.values()) + [UNCLEAR_LABEL]
 
 
@@ -113,11 +89,8 @@ def normalize_text(value):
 
     text = unicodedata.normalize("NFKC", str(value)).lower().strip()
 
-    text = re.sub(
-        r"[\\u0610-\\u061A\\u064B-\\u065F\\u0670\\u06D6-\\u06ED]",
-        "",
-        text
-    )
+    # Remove Arabic diacritics and tatweel correctly.
+    text = re.sub(r"[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]", "", text)
     text = text.replace("ـ", "")
 
     replacements = {
@@ -128,19 +101,13 @@ def normalize_text(value):
     for old, new in replacements.items():
         text = text.replace(old, new)
 
-    text = text.translate(
-        str.maketrans(
-            "٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹",
-            "01234567890123456789"
-        )
-    )
-
-    text = re.sub(r"(.)\\1{2,}", r"\\1\\1", text)
-    text = re.sub(r"[^\\w\\s]", " ", text)
-    text = re.sub(r"\\s+", " ", text).strip()
+    text = text.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789"))
+    text = re.sub(r"(.)\1{2,}", r"\1\1", text)
+    text = re.sub(r"[^\w\s]", " ", text)
+    text = re.sub(r"\s+", " ", text).strip()
 
     arabic_replacements = {
-        "ابغا": "ابغى", "ابي": "ابغى", "ابيك": "ابغى", "عايز": "ابغى",
+        "ابغا": "ابغى", "ابي": "ابغى", "عايز": "ابغى",
         "مويا": "موية", "مويه": "موية", "مياة": "مياه",
         "وايفاي": "واي فاي", "وي فاي": "واي فاي",
         "اسانسير": "مصعد", "اوتيل": "فندق",
@@ -158,18 +125,13 @@ def normalize_text(value):
         "روم سيرفس": "room service", "رومسيرفس": "room service",
         "لاندري": "laundry", "لاندرى": "laundry",
         "باركنق": "parking", "باركينج": "parking",
-        "سيكيورتي": "security", "سكورتي": "security",
         "ريزرفيشن": "reservations", "رزرفيشن": "reservations",
         "فود اند بفريج": "food and beverage",
         "اوبريتر": "operator", "اوبريتور": "operator"
     }
 
     for old, new in arabic_replacements.items():
-        text = re.sub(
-            r"(?<!\\w)" + re.escape(old) + r"(?!\\w)",
-            new,
-            text
-        )
+        text = re.sub(r"(?<!\w)" + re.escape(old) + r"(?!\w)", new, text)
 
     return text
 
@@ -179,188 +141,133 @@ def clean_complaint(text):
         return ""
 
     text = str(text)
-    text = re.sub(
-        r"\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}\\b",
-        " ",
-        text
-    )
-    text = re.sub(
-        r"(?<!\\w)(?:\\+?966|0)?[0-9٠-٩۰-۹]{8,12}(?!\\w)",
-        " ",
-        text
-    )
+    text = re.sub(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b", " ", text)
+    text = re.sub(r"(?<!\w)(?:\+?966|0)?[0-9٠-٩۰-۹]{8,12}(?!\w)", " ", text)
     return normalize_text(text)
 
 
 @lru_cache(maxsize=1)
 def get_classifier():
-    return pipeline(
-        "zero-shot-classification",
-        model=MODEL_NAME,
-        device=-1
-    )
+    return pipeline("zero-shot-classification", model=MODEL_NAME, device=-1)
 
 
 @lru_cache(maxsize=1)
 def get_translator():
-    return pipeline(
-        "translation",
-        model=TRANSLATION_MODEL_NAME,
-        device=-1
-    )
+    return pipeline("translation", model=TRANSLATION_MODEL_NAME, device=-1)
 
 
 def translate_arabic_to_english(text):
-    # Correct Unicode range: detect actual Arabic characters.
-    if not re.search(r"[\\u0600-\\u06FF]", text):
+    # Detect Arabic Unicode characters properly.
+    if not re.search(r"[\u0600-\u06FF]", text):
         return text
 
-    translated = get_translator()(
-        text,
-        max_length=256,
-        truncation=True
-    )
-    return translated[0]["translation_text"].strip()
+    translated = get_translator()(text, max_length=256, truncation=True)
+    translated_text = translated[0]["translation_text"].strip()
+
+    if not translated_text:
+        raise ValueError("Translator returned an empty result")
+
+    return translated_text
 
 
 def classify_obvious_department(text):
-    # This function only applies reliable, clear intent patterns.
-    # Text is normalized before checking Arabic or English expressions.
+    # Normalize both Arabic and English before checking reliable patterns.
     t = normalize_text(text)
 
     def has_any(*phrases):
-        return any(phrase in t for phrase in phrases)
+        return any(normalize_text(phrase) in t for phrase in phrases)
 
-    # Staff behavior and safety issues take priority over location.
+    # Safety threats and employee behavior.
     if has_any(
-        "employee tried to hit me", "staff tried to hit me",
-        "the employee tried to hit me", "he tried to hit me",
-        "staff threatened me", "employee threatened me",
-        "الموظف حاول يضربني", "موظف حاول يضربني",
-        "الموظف حاول يعتدي علي", "هددني الموظف",
-        "الموظف هددني", "اعتدى علي الموظف", "ضربني الموظف",
-        "حاول يضربني", "تعرضت لاعتداء"
-    ):
-        return "Security"
-
-    if has_any(
-        "parking attendant is rude", "valet is rude", "staff is rude",
-        "employee is rude", "the employee was rude", "rude employee",
-        "parking staff was rude", "staff treated me badly",
-        "staff ignored me", "bad staff attitude", "poor customer service",
-        "employee was disrespectful", "the guy in parking is rude",
-        "الموظف في المواقف وقح", "عامل المواقف وقح", "موظف المواقف سيء",
-        "موظف المواقف ما يحترم", "موظف المواقف قليل ادب",
-        "الموظف قليل ادب", "الموظف وقح", "الموظفه وقحه",
-        "الموظف تعامل معي بشكل سيء", "الموظف اسلوبه سيء",
-        "عامل الفاليت سيء", "الفاليت قليل ادب",
-        "الموظف تعامل معايا بشكل سيء", "الموظفين تعاملهم سيء",
-        "خدمتهم سيئه", "ما احترموني", "اسلوبهم مو كويس",
-        "موظف ما تعاون", "الموظف تجاهلني", "شكوى على موظف",
-        "تجربتي مع الموظفين سيئه", "سوء تعامل", "تعامل سيء",
-        "اسلوب الموظف", "مو محترم", "غير محترم", "غير متعاون",
-        "تجاهلني", "تجاهلونا", "ما احترمني", "ما احترمنا",
-        "خدمه سيئه", "معامله سيئه", "ابغى المدير", "ابي اكلم المدير",
-        "rude staff", "speak to the manager"
+        "employee tried to hit me", "staff tried to hit me", "staff threatened me",
+        "employee threatened me", "rude staff", "staff is rude", "employee is rude",
+        "poor customer service", "staff treated me badly", "staff ignored me",
+        "الموظف حاول يضربني", "موظف حاول يضربني", "الموظف حاول يعتدي علي",
+        "هددني الموظف", "الموظف هددني", "اعتدى علي الموظف", "ضربني الموظف",
+        "حاول يضربني", "تعرضت لاعتداء", "الموظف وقح", "الموظفه وقحه",
+        "الموظف قليل ادب", "موظف المواقف وقح", "عامل المواقف وقح",
+        "موظف المواقف ما يحترم", "الموظف تعامل معي بشكل سيء",
+        "الموظف اسلوبه سيء", "الموظف تجاهلني", "شكوى على موظف",
+        "سوء تعامل", "تعامل سيء", "ما احترموني", "خدمة سيئة",
+        "ابغى المدير", "ابي اكلم المدير"
     ):
         return "Guest Relations"
 
     if has_any(
         "the room is too small", "room is too small", "change my room",
         "i want a different room", "need another room", "i want a bigger room",
-        "please move me to another room",
-        "الغرفه صغيره", "الغرفة صغيرة", "الغرفه مره صغيره",
-        "الغرفة مرة صغيرة", "ابغى اغير الغرفه", "ابغى غرفه اكبر",
-        "ابي غرفه اكبر", "احتاج غرفه اكبر", "ابغى غرفه ثانيه",
-        "ابي غرفه ثانيه", "غيروا لي الغرفه"
+        "الغرفة صغيرة", "الغرفه صغيره", "الغرفة مرة صغيرة", "ابغى اغير الغرفة",
+        "ابغى غرفة اكبر", "ابي غرفة اكبر", "ابغى غرفة ثانية", "غيروا لي الغرفة"
     ):
         return "Guest Relations"
 
-    # Housekeeping: cleaning, dirt, dust, linen or room tidiness.
+    # Housekeeping - cleaning, dirt, dust and tidiness.
     if has_any(
         "bathroom needs cleaning", "dirty bathroom", "bathroom is dirty",
         "bathroom is not clean", "toilet needs cleaning", "dirty toilet",
         "room needs cleaning", "room is dirty", "room is not clean",
-        "room needs tidying", "room is messy", "dirty towels",
-        "dirty sheets", "bed is not made", "dusty room",
-        "there is dust in my room", "needs cleaning", "not clean",
-        "dirty", "the bathroom needs cleaning", "the room needs tidying",
-        "الحمام يحتاج تنظيف", "الحمامات تحتاج تنظيف",
-        "دوره المياه تحتاج تنظيف", "المرحاض يحتاج تنظيف",
-        "الحمام متسخ", "الحمام وسخ", "الحمام مو نظيف",
-        "المغسله تحتاج تنظيف", "البانيو يحتاج تنظيف", "الدش يحتاج تنظيف",
-        "المكيف يحتاج تنظيف", "فلتر المكيف يحتاج تنظيف",
-        "المكيف مليان غبار", "الباب يحتاج تنظيف", "الباب متسخ",
-        "الباب وسخ", "الباب عليه بقع", "الشباك يحتاج تنظيف",
-        "الارض تحتاج تنظيف", "الارضيه تحتاج تنظيف", "فيه غبار",
-        "عليه غبار", "عليها غبار", "بقع على", "وسخ على",
-        "الحمام يبغاله تنظيف", "الحمام يبغى تنظيف", "الحمام يحتاج يتنظف",
-        "الحمامات يبغالها تنظيف", "نظافه الحمام", "دوره المياه مو نظيفه",
-        "دوره المياه وسخه", "الحمام مو مرتب", "الحمام غير مرتب",
-        "الغرفه يبغالها ترتيب", "الغرفه تحتاج ترتب", "رتبوا الغرفه",
-        "الغرفه مو نظيفه", "الغرفه وسخه", "الغرفه مليانه غبار",
-        "السرير يبغاله ترتيب", "المناشف مو نظيفه", "الفوط مو نظيفه",
-        "الشراشف مو نظيفه", "الملايه وسخه", "فيه غبار بالغرفه",
-        "الجدار متسخ", "الارض مو نظيفه", "المكان يحتاج تنظيف",
-        "يبغاله تنظيف", "يبغالها تنظيف", "يبغاله ترتيب", "يبغالها ترتيب",
-        "الحمام غير نظيف", "الغرفة تحتاج تنظيف", "الغرفة غير نظيفة",
-        "الغرفة متسخة", "الغرفة تحتاج ترتيب", "المناشف متسخة",
-        "الشراشف وسخة", "السرير مو مرتب"
+        "room needs tidying", "room is messy", "dirty towels", "dirty sheets",
+        "bed is not made", "dusty room", "there is dust in my room",
+        "needs cleaning", "not clean", "dirty", "clean the bathroom",
+        "الحمام يحتاج تنظيف", "الحمامات تحتاج تنظيف", "الحمام يبغاله تنظيف",
+        "الحمام يبغى تنظيف", "الحمامات يبغالها تنظيف", "الحمام متسخ",
+        "الحمام وسخ", "الحمام مو نظيف", "دورة المياه تحتاج تنظيف",
+        "دورة المياه مو نظيفة", "دورة المياه وسخة", "المرحاض يحتاج تنظيف",
+        "المغسلة تحتاج تنظيف", "البانيو يحتاج تنظيف", "الدش يحتاج تنظيف",
+        "فيه غبار", "عليه غبار", "عليها غبار", "بقع على",
+        "الغرفة تحتاج تنظيف", "الغرفة غير نظيفة", "الغرفة متسخة",
+        "الغرفة تحتاج ترتيب", "الغرفة يبغالها ترتيب", "الغرفة تحتاج ترتب",
+        "رتبوا الغرفة", "الغرفة مو نظيفة", "الغرفة وسخة",
+        "الغرفة مليانة غبار", "السرير يبغاله ترتيب", "المناشف مو نظيفة",
+        "الفوط مو نظيفة", "الشراشف مو نظيفة", "الملاية وسخة",
+        "فيه غبار بالغرفة", "الأرض مو نظيفة", "الأرضية تحتاج تنظيف",
+        "المكان يحتاج تنظيف", "يبغاله تنظيف", "يبغالها تنظيف",
+        "يبغاله ترتيب", "يبغالها ترتيب", "المناشف متسخة", "الشراشف وسخة"
     ):
         return "Housekeeping"
 
-    # Maintenance: actual technical failure, damage, blockage or leak.
+    # Maintenance - technical faults and damage only.
     if has_any(
-        "air conditioner is not cooling", "ac is not cooling",
-        "air conditioner is broken", "broken bathroom fixture",
-        "bathroom is leaking", "sink is leaking", "sink is blocked",
-        "toilet is broken", "toilet won't flush", "shower is broken",
-        "broken door", "door will not close", "broken lock",
-        "broken window", "light is not working", "water pipe is leaking",
-        "not working", "doesn't work", "won't turn on", "not cooling",
-        "water is leaking", "leak in", "broken toilet", "blocked drain",
-        "faulty shower", "light does not work", "repair needed",
-        "الحمام فيه تسريب", "الحمام يسرب", "المغسله تسرب",
-        "المغسله مسدوده", "الحنفيه تسرب", "الحنفيه تنقط",
-        "السيفون خربان", "السيفون ما يسحب", "السيفون ما يشتغل",
-        "الدش خربان", "الدش ما يشتغل", "الدش ما يطلع ماء",
-        "المكيف خربان", "المكيف ما يشتغل", "المكيف ما يبرد",
-        "المكيف يطلع هواء حار", "باب مكسور", "الباب مكسور",
-        "الباب ما يقفل", "القفل خربان", "الشباك مكسور",
-        "الشباك ما يقفل", "اللمبه خربانه", "النور ما يشتغل",
-        "فيه تسريب ماء", "فيه تهريب ماء", "ماسوره مكسوره",
-        "التكييف خربان", "التكييف ما يبرد", "النور طافي",
-        "اللمبه محروقه", "الاضاءه ما تشتغل", "فيه تسريب",
-        "المويه تنقط", "الماء ينقط", "المويه ما تنزل",
-        "الماء ما ينزل", "البالوعة مسدوده", "الحمام مسدود",
-        "المرحاض مسدود", "السيفون يهرب", "موية الدش بارده",
-        "الباب ما ينفتح", "القفل ما يفتح", "القفل ما يقفل",
-        "النافذه مكسوره", "فيه كسر", "شي مكسور", "الجهاز خربان",
-        "الجهاز ما يشتغل", "الثلاجه ما تبرد", "التلفزيون خربان",
-        "خربان", "خربانه", "عطلان", "متعطل", "ما يشتغل", "ما تشتغل",
-        "لا يعمل", "لا تعمل", "ما يسخن", "ما فيه تبريد",
-        "التبريد ضعيف", "تسريب ماء", "تهريب ماء", "الماء يتسرب",
-        "البلاعه مسدوده", "حنفيه خربانه", "قفل خربان",
-        "لمبه ما تشتغل", "الكهرباء مقطوعه", "فيش خربان",
-        "مصعد عطلان", "ثلاجه خربانه", "تلفزيون ما يشتغل"
+        "air conditioner is not cooling", "ac is not cooling", "air conditioner is broken",
+        "bathroom is leaking", "sink is leaking", "sink is blocked", "toilet is broken",
+        "toilet won't flush", "shower is broken", "broken door", "door will not close",
+        "broken lock", "broken window", "light is not working", "water pipe is leaking",
+        "not working", "doesn't work", "won't turn on", "not cooling", "water is leaking",
+        "leak in", "blocked drain", "faulty shower", "repair needed",
+        "الحمام فيه تسريب", "الحمام يسرب", "المغسلة تسرب", "المغسلة مسدودة",
+        "الحنفية تسرب", "الحنفية تنقط", "السيفون خربان", "السيفون ما يسحب",
+        "السيفون ما يشتغل", "الدش خربان", "الدش ما يشتغل", "المكيف خربان",
+        "المكيف ما يشتغل", "المكيف ما يبرد", "المكيف يطلع هواء حار",
+        "الباب مكسور", "الباب ما يقفل", "القفل خربان", "الشباك مكسور",
+        "الشباك ما يقفل", "اللمبة خربانة", "النور ما يشتغل", "فيه تسريب ماء",
+        "فيه تهريب ماء", "ماسورة مكسورة", "التكييف خربان", "التكييف ما يبرد",
+        "النور طافي", "اللمبة محروقة", "الإضاءة ما تشتغل", "فيه تسريب",
+        "الموية تنقط", "الماء ينقط", "الموية ما تنزل", "الماء ما ينزل",
+        "البالوعة مسدودة", "الحمام مسدود", "المرحاض مسدود", "السيفون يهرب",
+        "الباب ما ينفتح", "القفل ما يفتح", "القفل ما يقفل", "النافذة مكسورة",
+        "فيه كسر", "شي مكسور", "الجهاز خربان", "الجهاز ما يشتغل",
+        "الثلاجة ما تبرد", "التلفزيون خربان", "خربان", "خربانة",
+        "عطلان", "متعطل", "ما يشتغل", "ما تشتغل", "لا يعمل", "لا تعمل",
+        "ما يسخن", "ما فيه تبريد", "التبريد ضعيف", "تسريب ماء",
+        "تهريب ماء", "الماء يتسرب", "البلاعة مسدودة", "حنفية خربانة",
+        "قفل خربان", "لمبة ما تشتغل", "الكهرباء مقطوعة", "فيش خربان",
+        "مصعد عطلان", "ثلاجة خربانة", "تلفزيون ما يشتغل"
     ):
         return "Maintenance"
 
-    # Room Service: requests or deliveries to the guest room.
     if has_any(
-        "room service", "deliver to my room", "room delivery",
-        "ordered towels", "ordered water", "extra pillow",
+        "room service", "deliver to my room", "room delivery", "extra pillow",
         "extra blanket", "my order has not arrived", "room order is late",
-        "ابغى يجيبون لي", "ممكن تجيبون", "ارسلوا لي للغرفه",
-        "جيبوا للغرفه", "احتاج مناشف اضافيه", "احتاج مخده اضافيه",
-        "احتاج بطانيه اضافيه", "طلبت وما جاني", "طلبته وما وصل",
-        "طلبت ولا وصلني", "ما جابوا الطلب", "ما وصلني الطلب",
-        "توصيل الطلب متاخر", "ابغى ماء", "ابغى مويا",
-        "ابغى ثلج للغرفه", "ابغى ادوات للغرفه", "ناقص اغراض بالغرفه",
-        "طلب روم سيرفس", "طلب للغرفه", "توصيل للغرفه", "ارسلوا للغرفه",
-        "ابغى مناشف للغرفه", "ابغى ماء للغرفه", "ابغى مخده",
-        "ابغى بطانيه", "طلبت مناشف", "طلبت ماء", "طلبت مخده",
-        "طلبت بطانيه", "الطلب ما وصل", "الطلب لم يصل", "تأخر الطلب"
+        "please bring towels", "ابغى يجيبون لي", "ممكن تجيبون",
+        "ارسلوا لي للغرفة", "جيبوا للغرفة", "احتاج مناشف اضافية",
+        "احتاج مخدة اضافية", "احتاج بطانية اضافية", "طلبت وما جاني",
+        "طلبته وما وصل", "طلبت ولا وصلني", "ما جابوا الطلب", "ما وصلني الطلب",
+        "توصيل الطلب متأخر", "ابغى ماء", "ابغى موية", "ابغى ثلج للغرفة",
+        "ابغى ادوات للغرفة", "ناقص اغراض بالغرفة", "طلب روم سيرفس",
+        "طلب للغرفة", "توصيل للغرفة", "ارسلوا للغرفة", "ابغى مناشف للغرفة",
+        "ابغى ماء للغرفة", "ابغى مخدة", "ابغى بطانية", "طلبت مناشف",
+        "طلبت ماء", "طلبت مخدة", "طلبت بطانية", "الطلب ما وصل",
+        "الطلب لم يصل", "تأخر الطلب"
     ):
         return "Room Service"
 
@@ -369,48 +276,44 @@ def classify_obvious_department(text):
         "duplicate booking", "reservation date", "booking issue",
         "booking confirmation", "ابغى اغير الحجز", "ابغى اعدل الحجز",
         "غيروا لي تاريخ الحجز", "تاريخ حجزي غلط", "حجزت وما لقيت الحجز",
-        "ما عندهم حجزي", "ابغى الغي الحجز", "الحجز انلغى",
-        "ابغى احجز غرفه", "تعديل الحجز", "الغاء الحجز", "تأكيد الحجز",
-        "حجز غير موجود", "حجز مكرر", "الحجز مو موجود", "الحجز غير مؤكد",
-        "تغيير تاريخ الحجز", "مشكلتي بالحجز"
+        "ما عندهم حجزي", "ابغى الغي الحجز", "الحجز انلغى", "ابغى احجز غرفة",
+        "تعديل الحجز", "الغاء الحجز", "تأكيد الحجز", "حجز غير موجود",
+        "حجز مكرر", "الحجز مو موجود", "الحجز غير مؤكد", "تغيير تاريخ الحجز",
+        "مشكلتي بالحجز"
     ):
         return "Reservations"
 
     if has_any(
         "check in", "check-in", "check out", "check-out", "front desk",
-        "reception desk", "room key", "key card", "hotel bill",
-        "billing issue", "guest registration", "موظف الاستقبال",
-        "الاستقبال ما", "مشكله بالاستقبال", "تسجيل الدخول",
-        "تسجيل الخروج", "تاخر تسجيل الدخول", "مفتاح الغرفه ما",
-        "كرت الغرفه ما", "بطاقه الغرفه ما", "فاتوره غلط",
-        "الفاتوره", "حساب الغرفه", "الدفع عند الاستقبال",
-        "الاستقبال سيء", "الاستقبال ما يساعد", "انتظرت عند الاستقبال",
-        "ما رضوا يسجلوني", "ما عطوني مفتاح", "ما استلمت مفتاح الغرفه",
-        "الكرت ما يفتح الباب", "بطاقه الغرفه ما تفتح",
-        "تسجيل الدخول تاخر", "تسجيل الخروج تاخر", "الفاتوره فيها غلط",
-        "حاسبوني زياده", "دفعت مرتين", "ما رجعوا التامين"
+        "reception desk", "room key", "key card", "hotel bill", "billing issue",
+        "guest registration", "موظف الاستقبال", "الاستقبال ما",
+        "مشكلة بالاستقبال", "تسجيل الدخول", "تسجيل الخروج",
+        "تأخر تسجيل الدخول", "مفتاح الغرفة ما", "كرت الغرفة ما",
+        "بطاقة الغرفة ما", "فاتورة غلط", "الفاتورة", "حساب الغرفة",
+        "الدفع عند الاستقبال", "الاستقبال سيء", "الاستقبال ما يساعد",
+        "انتظرت عند الاستقبال", "ما رضوا يسجلوني", "ما عطوني مفتاح",
+        "ما استلمت مفتاح الغرفة", "الكرت ما يفتح الباب",
+        "بطاقة الغرفة ما تفتح", "تسجيل الدخول تأخر", "تسجيل الخروج تأخر",
+        "الفاتورة فيها غلط", "حاسبوني زيادة", "دفعت مرتين", "ما رجعوا التأمين"
     ):
         return "Reception"
 
     if has_any(
-        "wifi not working", "wi fi is slow", "no internet",
-        "internet is down", "hotel system is down", "software issue",
-        "hotel app error", "النت يقطع", "الانترنت يفصل",
-        "الواي فاي يفصل", "شبكه الواي فاي ضعيفه",
-        "ما اقدر اشبك على النت", "ما يفتح الانترنت", "النت ما يشتغل",
-        "الواي فاي ما", "الواي فاي ضعيف", "ما فيه انترنت",
-        "النت ضعيف", "الانترنت ما يشتغل", "شبكه الفندق", "النظام معلق"
+        "wifi not working", "wi fi is slow", "no internet", "internet is down",
+        "hotel system is down", "software issue", "hotel app error",
+        "النت يقطع", "الانترنت يفصل", "الواي فاي يفصل",
+        "شبكة الواي فاي ضعيفة", "ما اقدر اشبك على النت", "ما يفتح الانترنت",
+        "النت ما يشتغل", "الواي فاي ضعيف", "ما فيه انترنت",
+        "النت ضعيف", "الانترنت ما يشتغل", "شبكة الفندق", "النظام معلق"
     ):
         return "Information Technology"
 
     if has_any(
         "room phone is not working", "hotel operator", "wake up call",
         "cannot call from my room", "telephone is not working",
-        "تلفون الغرفه خربان", "جوال الغرفه ما يشتغل",
-        "ما فيه حراره بالتلفون", "اتصلت على الاوبريتر وما رد",
-        "ما احد يرد على الهاتف", "التلفون يفصل",
-        "هاتف الغرفه ما", "تلفون الغرفه ما", "الهاتف ما يشتغل",
-        "التلفون ما يشتغل", "ما اقدر اتصل من الغرفه",
+        "تلفون الغرفة خربان", "جوال الغرفة ما يشتغل", "ما احد يرد على الهاتف",
+        "التلفون يفصل", "هاتف الغرفة ما", "تلفون الغرفة ما",
+        "الهاتف ما يشتغل", "التلفون ما يشتغل", "ما اقدر اتصل من الغرفة",
         "مكالمة ايقاظ", "طلب ايقاظ", "الاوبريتر ما رد"
     ):
         return "Telephone and Central"
@@ -418,32 +321,31 @@ def classify_obvious_department(text):
     if has_any(
         "no parking", "parking space", "parking is full", "car park",
         "valet parking", "parking access", "ما حصلت مواقف",
-        "ما فيه مواقف فاضيه", "المواقف زحمه", "المواقف فل",
-        "وين اوقف سيارتي", "ما لقيت مكان للسياره", "ما فيه باركنق",
-        "ما فيه موقف", "مافي موقف", "ما حصلت موقف", "المواقف ممتلئه",
-        "موقف سياره", "مواقف السيارات", "مواقف الفندق", "الفاليت",
-        "صف السياره", "السياره بالمواقف"
+        "ما فيه مواقف فاضية", "المواقف زحمة", "المواقف فل",
+        "وين اوقف سيارتي", "ما لقيت مكان للسيارة", "ما فيه باركنق",
+        "ما فيه موقف", "مافي موقف", "ما حصلت موقف", "المواقف ممتلئة",
+        "موقف سيارة", "مواقف السيارات", "مواقف الفندق", "الفاليت",
+        "صف السيارة", "السيارة بالمواقف"
     ):
         return "Parking"
 
     if has_any(
-        "luggage not delivered", "baggage storage", "carry my bags",
-        "bellboy", "luggage assistance", "شنطتي ما وصلت", "شنطنا ما وصلت",
-        "وين شنطي", "اغراضي ما وصلت", "ما جابوا الشنط",
-        "ابغى احد يشيل الشنط", "الشنط تاخرت", "الشنط ما وصلت",
-        "توصيل الشنط", "حمل الشنط", "تخزين الشنط", "الحقائب ما وصلت",
-        "عفشي ما وصل", "عامل الحقائب"
+        "luggage not delivered", "baggage storage", "carry my bags", "bellboy",
+        "luggage assistance", "شنطتي ما وصلت", "شنطنا ما وصلت", "وين شنطي",
+        "اغراضي ما وصلت", "ما جابوا الشنط", "ابغى احد يشيل الشنط",
+        "الشنط تأخرت", "الشنط ما وصلت", "توصيل الشنط", "حمل الشنط",
+        "تخزين الشنط", "الحقائب ما وصلت", "عفشي ما وصل", "عامل الحقائب"
     ):
         return "Bell Desk"
 
     if has_any(
         "laundry", "washing my clothes", "ironing clothes", "lost laundry",
         "clothes not returned", "laundry is delayed", "dry cleaning",
-        "غسيل ملابسي تاخر", "ملابسي ما رجعت", "رجعوا ملابسي ناقصه",
+        "غسيل ملابسي تأخر", "ملابسي ما رجعت", "رجعوا ملابسي ناقصة",
         "ملابسي انخربت بالغسيل", "ضيعوا ملابسي", "ابي اكوي ملابسي",
         "ابغى اغسل ملابسي", "غسيل ملابس", "كي الملابس", "غسيل وكوي",
         "ملابسي ضاعت", "ملابس ضاعت", "ملابس ما رجعت", "تأخر الغسيل",
-        "المغسله تاخرت"
+        "المغسلة تأخرت"
     ):
         return "Laundry"
 
@@ -451,7 +353,7 @@ def classify_obvious_department(text):
         "restaurant food", "food is cold", "food tastes bad", "bad food",
         "buffet", "breakfast", "lunch", "dinner", "food quality",
         "restaurant is dirty", "stale food", "اكل المطعم", "طعام المطعم",
-        "وجبه المطعم", "البوفيه", "الفطور", "الغداء", "العشاء",
+        "وجبة المطعم", "البوفيه", "الفطور", "الغداء", "العشاء",
         "الاكل بارد", "الطعام بارد", "الاكل سيء", "الطعام سيء",
         "طعم الاكل", "اكل غير طازج", "طلب المطعم", "المطعم متسخ",
         "المطعم غير نظيف"
@@ -463,27 +365,52 @@ def classify_obvious_department(text):
 
 def analyze_complaint(complaint, language="Arabic"):
     original_text = clean_complaint(complaint)
+
     if not original_text or len(original_text.split()) < 2:
         return {"department": NEEDS_REVIEW, "confidence": 0.0, "top_predictions": []}
 
-    # Translate Arabic first. Log a clear warning if translation fails.
+    # Apply clear complaint rules before relying on translation/model loading.
+    obvious_original = classify_obvious_department(original_text)
+    if obvious_original:
+        return {
+            "department": obvious_original,
+            "confidence": 0.99,
+            "top_predictions": [{
+                "department": obvious_original,
+                "confidence": 0.99,
+                "label": DEPARTMENT_LABELS.get(obvious_original, obvious_original)
+            }]
+        }
+
     try:
         text = translate_arabic_to_english(original_text)
-        if re.search(r"[\\u0600-\\u06FF]", text):
+        if re.search(r"[\u0600-\u06FF]", text):
             raise ValueError("Arabic text remained after translation")
     except Exception as exc:
         print("Arabic-to-English translation failed:", repr(exc))
+        # If translation fails, try clear rules on the original text once more.
+        fallback = classify_obvious_department(original_text)
+        if fallback:
+            return {
+                "department": fallback,
+                "confidence": 0.95,
+                "top_predictions": [{
+                    "department": fallback,
+                    "confidence": 0.95,
+                    "label": DEPARTMENT_LABELS.get(fallback, fallback)
+                }]
+            }
         return {"department": NEEDS_REVIEW, "confidence": 0.0, "top_predictions": []}
 
-    obvious = classify_obvious_department(text)
-    if obvious:
+    obvious_translated = classify_obvious_department(text)
+    if obvious_translated:
         return {
-            "department": obvious,
+            "department": obvious_translated,
             "confidence": 0.99,
             "top_predictions": [{
-                "department": obvious,
+                "department": obvious_translated,
                 "confidence": 0.99,
-                "label": DEPARTMENT_LABELS.get(obvious, obvious)
+                "label": DEPARTMENT_LABELS.get(obvious_translated, obvious_translated)
             }]
         }
 
@@ -502,6 +429,7 @@ def analyze_complaint(complaint, language="Arabic"):
                 if label == description:
                     department = name
                     break
+
             if label == UNCLEAR_LABEL:
                 department = NEEDS_REVIEW
 
@@ -520,8 +448,22 @@ def analyze_complaint(complaint, language="Arabic"):
             "confidence": best["confidence"],
             "top_predictions": predictions[:5]
         }
+
     except Exception as exc:
         print("Hugging Face classification failed:", repr(exc))
+        # A model failure should not prevent clear Arabic/English complaints
+        # from being routed by the local department rules.
+        fallback = classify_obvious_department(original_text)
+        if fallback:
+            return {
+                "department": fallback,
+                "confidence": 0.95,
+                "top_predictions": [{
+                    "department": fallback,
+                    "confidence": 0.95,
+                    "label": DEPARTMENT_LABELS.get(fallback, fallback)
+                }]
+            }
         return {"department": NEEDS_REVIEW, "confidence": 0.0, "top_predictions": []}
 
 
@@ -548,7 +490,9 @@ def start_worker(db_path=None):
 if __name__ == "__main__":
     tests = [
         "الحمام يحتاج تنظيف",
+        "الحمامات تحتاج تنظيف",
         "الغرفة تحتاج ترتيب",
+        "الغرفة تحتاج تنظيف",
         "المكيف ما يبرد",
         "طلبت عشاء للغرفة وما وصل",
         "الواي فاي يفصل",
@@ -559,7 +503,7 @@ if __name__ == "__main__":
         "I have a problem"
     ]
 
-    print("\\nAL SHOHADA HOTEL AI CLASSIFICATION TEST")
+    print("\nAL SHOHADA HOTEL AI CLASSIFICATION TEST")
     print("=" * 60)
     print("Loading Hugging Face models...")
     get_classifier()
@@ -567,7 +511,7 @@ if __name__ == "__main__":
 
     for complaint in tests:
         result = analyze_complaint(complaint)
-        print("\\nComplaint:", complaint)
+        print("\nComplaint:", complaint)
         print("Predicted Department:", result["department"])
         print("Confidence:", result["confidence"])
         print("Top Predictions:", result["top_predictions"])
