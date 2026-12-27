@@ -3,9 +3,9 @@ from functools import lru_cache
 from transformers import pipeline
 
 # =========================================================
-# Al Shohada Hotel - AI-Based Complaint Classification
+# Al Shohada Hotel - AI Complaint Classification
 # Multilingual Zero-Shot Semantic Classification
-# Arabic and English complaint support
+# Arabic and English
 # =========================================================
 
 MODEL_NAME = "MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7"
@@ -31,129 +31,142 @@ DEPARTMENTS = [
 ]
 
 # =========================================================
-# Semantic Department Descriptions
+# AI Semantic Department Descriptions
 # =========================================================
-# These descriptions explain the actual responsibilities
-# of each hotel department.
+# The model classifies complaints according to their meaning
+# and the responsibilities of each hotel department.
 #
-# Classification is performed by the AI model using
-# semantic understanding of the complete complaint.
-# No keyword matching, keyword scoring, or rule-based
-# department assignment is used.
+# No keyword matching or manual classification rules.
 # =========================================================
 
 DEPARTMENT_LABELS = {
 
     "Maintenance": (
-        "a hotel maintenance problem requiring technical "
-        "repair or restoration of a room facility, building "
-        "equipment, plumbing, electrical systems, air "
-        "conditioning, lighting, or mechanical equipment"
+        "a technical maintenance or repair problem with hotel "
+        "facilities or equipment, including air conditioning, "
+        "heating, cooling, ventilation, plumbing, water leaks, "
+        "electrical systems, lighting, broken appliances, "
+        "damaged fixtures, malfunctioning equipment, or any "
+        "room facility that needs repair, replacement, "
+        "technical inspection, or restoration. The problem "
+        "is that something is broken, malfunctioning, damaged, "
+        "or not working correctly and requires technical repair."
     ),
 
     "Housekeeping": (
-        "a hotel housekeeping problem involving the cleanliness, "
-        "hygiene, tidiness, preparation, or upkeep of a guest "
-        "room, bathroom, bed, bedding, linen, or room environment, "
-        "including dissatisfaction with room cleanliness "
-        "or housekeeping standards"
+        "a housekeeping and room cleanliness problem involving "
+        "dirty rooms, unclean bathrooms, poor hygiene, "
+        "dust, stains, dirty floors, dirty beds, unclean linen, "
+        "poor room preparation, untidy rooms, unpleasant room "
+        "cleanliness, or failure to clean or maintain the "
+        "hygiene and appearance of a guest room. The problem "
+        "is cleanliness, tidiness, or hygiene rather than "
+        "a technical equipment failure."
     ),
 
     "Reception": (
-        "a hotel front desk service issue involving guest "
-        "arrival, departure, check-in, check-out, room access, "
-        "guest registration, front desk procedures, or "
-        "administrative assistance provided by reception"
+        "a front desk and reception service problem involving "
+        "check in, check out, guest registration, room access, "
+        "room keys, reception procedures, guest arrival or "
+        "departure, front desk assistance, or administrative "
+        "services provided directly by hotel reception."
     ),
 
     "Parking": (
-        "a hotel parking service issue concerning vehicle "
-        "access, parking availability, parking arrangements, "
-        "valet parking, or difficulty using the hotel's "
-        "vehicle parking facilities"
+        "a hotel parking service problem involving parking "
+        "availability, finding a parking space, vehicle entry "
+        "or exit, parking access, valet parking, or problems "
+        "with the arrangements for guest vehicles."
     ),
 
     "Food and Beverage": (
-        "a hotel dining or restaurant experience involving "
-        "food preparation, food quality, meals, beverages, "
-        "restaurant service, buffet service, dining facilities, "
-        "or the quality of food served outside the guest room"
+        "a restaurant, dining, buffet, or food quality problem "
+        "involving meals eaten in hotel dining facilities, "
+        "food taste, food freshness, food temperature, "
+        "restaurant service, breakfast, lunch, dinner, "
+        "beverages, or the dining experience outside the room."
     ),
 
     "Room Service": (
-        "a hotel service request delivered directly to a guest "
-        "room, including in-room dining orders, delivery of "
-        "requested guest supplies, room service assistance, "
-        "or fulfillment of a guest's in-room service request"
+        "a guest room service fulfillment problem involving "
+        "a guest request for food delivery, beverages, towels, "
+        "pillows, blankets, bottled water, amenities, or other "
+        "supplies or services requested for delivery to the room. "
+        "The problem is that a requested service or item was "
+        "not delivered, arrived late, or was delivered incorrectly. "
+        "This department does not repair broken room equipment."
     ),
 
     "Telephone and Central": (
-        "a hotel telephone communication service issue "
-        "involving room telephone operation, the telephone "
-        "operator, central switchboard, internal calls, "
-        "external calls, or telephone-based guest assistance"
+        "a hotel telephone and central operator service problem "
+        "involving room telephones, telephone calls, operator "
+        "assistance, internal or external calls, wake up calls, "
+        "or telephone communication services."
     ),
 
     "Bell Desk": (
-        "a hotel bell desk service issue involving luggage "
-        "handling, baggage transportation, suitcase delivery, "
-        "luggage collection, baggage storage, or assistance "
-        "with transporting a guest's belongings"
+        "a bell desk and baggage assistance problem involving "
+        "luggage delivery, suitcase transportation, baggage "
+        "collection, luggage storage, bellboy assistance, "
+        "or handling and transporting guest belongings."
     ),
 
     "Laundry": (
-        "a hotel laundry service issue involving the washing, "
-        "cleaning, ironing, handling, collection, delivery, "
-        "return, or care of a guest's personal clothing "
-        "and garments"
+        "a guest laundry service problem involving washing, "
+        "dry cleaning, ironing, clothing collection, garment "
+        "delivery, lost clothing, damaged clothing, or delayed "
+        "return of clothes handled by the hotel laundry."
     ),
 
     "Information Technology": (
         "a hotel information technology problem involving "
-        "digital systems, internet connectivity, wireless "
-        "network access, computer systems, software, "
-        "printers, or electronic technology services"
+        "WiFi connectivity, internet access, computer systems, "
+        "software, electronic systems, printers, network "
+        "infrastructure, or digital technology services."
     ),
 
     "Guest Relations": (
-        "a hotel guest relations issue involving dissatisfaction "
-        "with the overall guest experience, employee behavior, "
-        "unfair treatment, poor hospitality, unresolved "
-        "complaints, requests for management intervention, "
-        "compensation, or assistance resolving a guest concern"
+        "a guest relations and customer experience problem "
+        "involving poor hospitality, dissatisfaction with "
+        "service, employee behavior, rude treatment, unfair "
+        "treatment, unresolved complaints, requests to speak "
+        "to management, compensation requests, or general "
+        "guest dissatisfaction that does not identify a more "
+        "specific operational department as responsible."
     ),
 
     "Reservations": (
-        "a hotel booking and reservation issue involving "
-        "room bookings, reservation confirmation, booking "
-        "availability, reservation cancellation, changes "
-        "to booking dates, or discrepancies in a reservation"
+        "a hotel reservation and booking problem involving "
+        "booking confirmation, reservation changes, booking "
+        "dates, room availability, cancellation, booking "
+        "errors, reservation details, or modifying a booking "
+        "before or during the guest stay."
     ),
 
     "Security": (
-        "a hotel security and safety issue involving personal "
-        "safety, unauthorized access, suspicious activity, "
-        "theft, threats, dangerous situations, or protection "
-        "of hotel guests and their belongings"
+        "a hotel security or personal safety problem involving "
+        "unauthorized access, suspicious activity, theft, "
+        "threats, dangerous situations, personal safety, "
+        "or protection of hotel guests and their belongings."
     ),
 
     "Public Areas": (
-        "a hotel public facilities and shared spaces issue "
-        "involving the cleanliness, condition, comfort, "
-        "or maintenance of common areas outside guest rooms, "
-        "including shared guest facilities and corridors"
+        "a cleanliness, hygiene, appearance, or facility "
+        "condition problem in shared hotel spaces outside "
+        "guest rooms, such as corridors, lobbies, elevators, "
+        "shared bathrooms, and common guest facilities."
     ),
 
     "Other Services": (
-        "a hotel service issue that belongs to a specific "
-        "hotel operation or guest service not adequately "
-        "represented by the other available departments"
+        "a hotel operational or guest service problem that "
+        "cannot reasonably be assigned to any of the other "
+        "available hotel departments."
     )
 }
 
 UNCLEAR_LABEL = (
     "a complaint that is too vague, incomplete, or ambiguous "
-    "to identify which hotel service or department is responsible"
+    "to identify the actual problem or responsible hotel department"
 )
 
 MODEL_LABELS = list(DEPARTMENT_LABELS.values()) + [UNCLEAR_LABEL]
@@ -161,12 +174,6 @@ MODEL_LABELS = list(DEPARTMENT_LABELS.values()) + [UNCLEAR_LABEL]
 
 # =========================================================
 # Text Cleaning
-# =========================================================
-# This function removes irrelevant personal information
-# and formatting noise.
-#
-# It does not search for department keywords or replace
-# words with department-specific terms.
 # =========================================================
 
 def clean_complaint(text):
@@ -183,21 +190,21 @@ def clean_complaint(text):
         text
     )
 
-    # Remove phone numbers without altering complaint meaning.
+    # Remove phone numbers.
     text = re.sub(
         r"(?<!\w)(?:\+?966|0)?[0-9٠-٩۰-۹]{8,12}(?!\w)",
         " ",
         text
     )
 
-    # Remove excessive whitespace only.
+    # Remove unnecessary whitespace.
     text = re.sub(r"\s+", " ", text).strip()
 
     return text
 
 
 # =========================================================
-# Load Hugging Face Multilingual AI Model
+# Load Hugging Face AI Model
 # =========================================================
 
 @lru_cache(maxsize=1)
@@ -211,7 +218,7 @@ def get_classifier():
 
 
 # =========================================================
-# AI Semantic Complaint Classification
+# AI Semantic Classification
 # =========================================================
 
 def analyze_complaint(complaint, language="Arabic"):
@@ -228,11 +235,8 @@ def analyze_complaint(complaint, language="Arabic"):
 
     model = get_classifier()
 
-    # The AI compares the complete complaint meaning
-    # with the semantic responsibilities of each department.
-    #
-    # Arabic and English complaints are processed directly.
-    # No keyword-based department rules are applied.
+    # AI understands the complete complaint and compares
+    # its meaning with hotel department responsibilities.
 
     result = model(
         text,
@@ -245,7 +249,7 @@ def analyze_complaint(complaint, language="Arabic"):
 
     predictions = []
 
-    # Convert AI predictions into hotel department names.
+    # Convert AI semantic predictions into department names.
 
     for label, score in zip(
         result["labels"],
@@ -277,18 +281,10 @@ def analyze_complaint(complaint, language="Arabic"):
             "top_predictions": []
         }
 
-    # The model returns the departments ranked
-    # according to semantic relevance.
-
     best = predictions[0]
 
-    department = best["department"]
-
-    # The AI can select the unclear complaint category
-    # when the complaint does not provide enough context.
-
     return {
-        "department": department,
+        "department": best["department"],
         "confidence": best["confidence"],
         "top_predictions": predictions[:5]
     }
@@ -347,26 +343,47 @@ if __name__ == "__main__":
     tests = [
 
         # Maintenance
+        "المكيف حار",
         "المكيف ما يبرد",
-        "The air conditioner is not cooling",
+        "المكيف ينقط ماء",
+        "المكيف يحتاج تغيير",
+        "التكييف يطلع صوت غريب",
+        "الغرفة حارة مرة بسبب التكييف",
+        "الشاور خربان",
+        "الموية تتسرب من السقف",
+        "النور يفصل",
+        "الثلاجة ما تبرد",
+
+        # English Maintenance
+        "The air conditioner is hot",
+        "The air conditioner is leaking water",
+        "The AC needs to be replaced",
+        "The room is too hot because the AC is not working",
+        "The shower is broken",
+        "Water is leaking from the ceiling",
+        "The refrigerator is not cooling",
 
         # Housekeeping
         "الحمام مو نظيف",
-        "The bathroom is dirty and there are bugs",
-        "The bed is too small and I want to change the bed",
+        "الغرفة تحتاج تنظيف",
+        "السرير مو مرتب",
+        "The bathroom is dirty",
         "My room has not been cleaned properly",
+
+        # Room Service
+        "طلبت شيء للغرفة وما وصل",
+        "طلبت مناشف للغرفة وما جابوها",
+        "طلبت عشاء للغرفة وما وصل",
+        "I requested towels but they were never delivered",
+        "I ordered dinner to my room but it never arrived",
 
         # Reception
         "موظف الاستقبال تعامل معي بطريقة سيئة",
         "The receptionist was rude to me",
 
-        # Room Service
-        "طلبت عشاء للغرفة وما وصل",
-        "I ordered dinner to my room but it never arrived",
-
         # Food and Beverage
         "الفطور كان سيئ والأكل بارد",
-        "The restaurant food was cold and tasted terrible",
+        "The restaurant food was cold",
 
         # Information Technology
         "الواي فاي يفصل كل شوي",
