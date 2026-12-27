@@ -3,12 +3,12 @@ from functools import lru_cache
 from transformers import pipeline
 
 # =========================================================
-# Al Shohada Hotel - AI Complaint Classification
-# Multilingual Zero-Shot Semantic AI
-# Arabic and English
+# Al Shohada Hotel
+# Multilingual AI Complaint Classification
+# Hugging Face Zero-Shot Model
 # =========================================================
 
-MODEL_NAME = "MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7"
+MODEL_NAME = "Horizon-Labs/multilingual-zeroshot-base"
 
 NEEDS_REVIEW = "Needs Review"
 
@@ -30,151 +30,144 @@ DEPARTMENTS = [
 ]
 
 # =========================================================
-# Semantic Department Responsibilities
+# Department Descriptions
 # =========================================================
-# The AI compares the meaning of the complete complaint
-# with the responsibilities of hotel departments.
+# The model compares the full complaint with the meaning
+# and responsibilities of each hotel department.
 #
 # No keyword matching.
-# No manually calculated keyword scores.
+# No manually calculated keyword weights.
 # No rule-based department assignment.
 # =========================================================
 
 DEPARTMENT_LABELS = {
 
     "Maintenance": (
-        "a hotel technical maintenance problem involving "
-        "broken, damaged, malfunctioning, or improperly "
-        "working equipment and facilities that require "
-        "technical repair, replacement, or inspection. "
-        "This department is responsible for air conditioning "
-        "and cooling failures, heating problems, ventilation "
-        "malfunctions, water leaks caused by equipment or "
-        "plumbing failures, electrical faults, broken lights, "
-        "damaged fixtures, faulty appliances, plumbing repairs, "
-        "broken showers, broken toilets, and mechanical "
-        "equipment that does not work correctly. "
-        "The complaint concerns a technical fault or physical "
-        "equipment failure rather than room cleanliness, "
-        "delivery of guest supplies, or ordinary housekeeping."
+        "technical repair of broken, malfunctioning, damaged, "
+        "or faulty hotel room equipment and facilities. "
+        "This department repairs air conditioning systems, "
+        "heating and cooling equipment, plumbing, leaking pipes, "
+        "water leaks caused by technical faults, electrical "
+        "systems, lighting, broken showers, broken toilets, "
+        "refrigerators, appliances, damaged doors, and other "
+        "room equipment that needs repair or replacement. "
+        "The guest is reporting a technical fault or equipment "
+        "failure that requires maintenance work."
     ),
 
     "Housekeeping": (
-        "a hotel housekeeping and guest room service problem "
-        "involving room cleaning, bathroom cleaning, hygiene, "
-        "tidiness, room preparation, bed making, changing "
-        "bedsheets, replacing bedding, changing or preparing "
-        "the bed, dirty linen, towels, blankets, pillows, "
-        "bottled water, guest room supplies, room amenities, "
-        "delivery of requested room items, replenishment of "
-        "guest supplies, or failure to fulfill a housekeeping "
-        "request. This department is responsible for keeping "
-        "guest rooms clean, comfortable, properly prepared, "
-        "and supplied with requested amenities. It also handles "
-        "requests for additional towels, water, pillows, "
-        "blankets, and ordinary guest room supplies. "
-        "The complaint concerns room cleanliness, room "
-        "preparation, guest amenities, or housekeeping "
-        "services rather than technical equipment repair."
+        "hotel housekeeping services and guest room care. "
+        "This department is responsible for room cleaning, "
+        "bathroom cleaning, hygiene, room preparation, bed "
+        "making, changing bedsheets, changing or replacing "
+        "a bed as a guest service request, towels, blankets, "
+        "pillows, bottled water, guest room amenities, "
+        "replenishing room supplies, delivering requested "
+        "items to the room, and fulfilling housekeeping "
+        "requests. The guest is asking for room cleaning, "
+        "room preparation, additional supplies, or ordinary "
+        "guest room service rather than technical repairs."
     ),
 
     "Reception": (
-        "a hotel front desk problem involving check in, "
-        "check out, guest registration, room keys, room access, "
-        "reception procedures, guest arrival or departure, "
-        "front desk administrative services, hotel bills, "
-        "or assistance provided by reception staff."
+        "hotel front desk and reception services including "
+        "check in, check out, guest registration, room keys, "
+        "room access, reception procedures, hotel bills, "
+        "guest arrival and departure, and administrative "
+        "assistance provided by reception staff."
     ),
 
     "Parking": (
-        "a hotel parking problem involving parking availability, "
-        "finding a parking space, vehicle entry or exit, "
-        "parking access, valet parking, or arrangements "
-        "for guest vehicles."
+        "hotel parking services involving parking availability, "
+        "finding parking spaces, vehicle access, valet parking, "
+        "parking arrangements, or guest vehicle entry and exit."
     ),
 
     "Food and Beverage": (
-        "a hotel restaurant and dining problem involving "
-        "food quality, food temperature, taste, freshness, "
-        "meals, buffet service, breakfast, lunch, dinner, "
-        "beverages, restaurant staff, or dining facilities."
+        "hotel restaurant, dining, buffet, and food services "
+        "involving food quality, taste, food temperature, "
+        "breakfast, lunch, dinner, beverages, restaurant "
+        "staff, dining facilities, and meals served in "
+        "the hotel's restaurant or dining areas."
     ),
 
     "Telephone and Central": (
-        "a hotel telephone communication problem involving "
-        "room telephones, operator assistance, central "
-        "switchboard services, internal or external calls, "
-        "wake up calls, or telephone communication."
+        "hotel telephone and central operator services "
+        "involving room telephones, telephone calls, operator "
+        "assistance, switchboard services, wake up calls, "
+        "and telephone communication."
     ),
 
     "Bell Desk": (
-        "a hotel bell desk problem involving luggage handling, "
-        "baggage delivery, suitcase transportation, luggage "
-        "collection, luggage storage, or bellboy assistance."
+        "hotel bell desk and baggage services involving "
+        "luggage handling, suitcase delivery, baggage "
+        "transportation, luggage collection, luggage storage, "
+        "and bellboy assistance."
     ),
 
     "Laundry": (
-        "a hotel laundry service problem involving washing, "
-        "ironing, dry cleaning, clothing collection, garment "
-        "delivery, lost clothes, damaged garments, or delays "
-        "in returning guest clothing."
+        "hotel guest laundry services involving washing, "
+        "ironing, dry cleaning, collection and delivery "
+        "of clothing, lost garments, damaged clothes, "
+        "and delayed laundry service."
     ),
 
     "Information Technology": (
-        "a hotel information technology problem involving "
-        "internet connectivity, WiFi access, digital systems, "
-        "computer systems, software, printers, network "
-        "infrastructure, or electronic technology services."
+        "hotel information technology and digital services "
+        "involving WiFi, internet access, computer systems, "
+        "software, printers, electronic systems, and "
+        "network connectivity."
     ),
 
     "Guest Relations": (
-        "a hotel guest relations problem involving overall "
-        "guest dissatisfaction, poor hospitality, rude "
-        "employee behavior, unfair treatment, unresolved "
-        "complaints, requests to speak to management, "
-        "compensation requests, or dissatisfaction with "
-        "the guest experience when no more specific "
-        "operational department is responsible."
+        "hotel guest relations and customer experience "
+        "involving dissatisfaction with hospitality, rude "
+        "staff behavior, unfair treatment, unresolved "
+        "complaints, compensation requests, requests to "
+        "speak to management, and general guest dissatisfaction "
+        "when no more specific operational department "
+        "is responsible."
     ),
 
     "Reservations": (
-        "a hotel booking and reservation problem involving "
-        "booking confirmation, reservation changes, booking "
-        "dates, room availability, cancellation, reservation "
-        "errors, or changes to booking details."
+        "hotel room bookings and reservation services "
+        "involving booking confirmation, reservation changes, "
+        "booking dates, cancellations, room availability, "
+        "reservation errors, and changes to booking details."
     ),
 
     "Security": (
-        "a hotel security and safety problem involving "
-        "unauthorized access, suspicious activity, theft, "
+        "hotel security and guest safety services involving "
+        "unauthorized access, theft, suspicious activity, "
         "threats, dangerous situations, personal safety, "
-        "or protection of hotel guests and their belongings."
+        "and protection of hotel guests and belongings."
     ),
 
     "Public Areas": (
-        "a hotel common area problem involving cleanliness, "
-        "hygiene, condition, or maintenance of shared spaces "
-        "outside guest rooms, including corridors, lobbies, "
-        "elevators, shared bathrooms, and common facilities."
+        "cleanliness, hygiene, appearance, and upkeep of "
+        "shared hotel spaces outside guest rooms, including "
+        "corridors, lobbies, elevators, shared bathrooms, "
+        "and common guest facilities."
     ),
 
     "Other Services": (
-        "a hotel operational or guest service problem that "
-        "does not reasonably belong to any of the other "
-        "available hotel departments."
+        "a hotel operational or guest service complaint "
+        "that does not belong to any of the other available "
+        "hotel departments."
     )
 }
 
 UNCLEAR_LABEL = (
-    "a complaint that is too vague or incomplete to identify "
-    "the actual problem or responsible hotel department"
+    "a vague or incomplete complaint that does not provide "
+    "enough information to identify the responsible "
+    "hotel department"
 )
 
 MODEL_LABELS = list(DEPARTMENT_LABELS.values()) + [UNCLEAR_LABEL]
 
 
 # =========================================================
-# Text Cleaning
+# Basic Text Cleaning
 # =========================================================
 
 def clean_complaint(text):
@@ -198,14 +191,16 @@ def clean_complaint(text):
         text
     )
 
-    # Remove excessive whitespace only.
+    # Preserve the original complaint wording.
+    # No department-related word normalization is applied.
+
     text = re.sub(r"\s+", " ", text).strip()
 
     return text
 
 
 # =========================================================
-# Load Hugging Face Model
+# Load Hugging Face Model Once
 # =========================================================
 
 @lru_cache(maxsize=1)
@@ -219,7 +214,7 @@ def get_classifier():
 
 
 # =========================================================
-# AI Semantic Classification
+# AI Complaint Classification
 # =========================================================
 
 def analyze_complaint(complaint, language="Arabic"):
@@ -246,6 +241,8 @@ def analyze_complaint(complaint, language="Arabic"):
     )
 
     predictions = []
+
+    # The AI ranks departments by semantic relevance.
 
     for label, score in zip(
         result["labels"],
@@ -338,91 +335,78 @@ if __name__ == "__main__":
 
     tests = [
 
-        # Maintenance
-        "المكيف حار",
-        "المكيف ما يبرد",
-        "المكيف ينقط ماء",
-        "المكيف يحتاج تغيير",
-        "التكييف يطلع صوت غريب",
-        "الغرفة حارة بسبب التكييف",
-        "الشاور خربان",
-        "الموية تتسرب من السقف",
-        "النور يفصل",
-        "الثلاجة ما تبرد",
+        # Housekeeping
+        "I need new towels",
+        "I requested water for my room but it did not arrive",
+        "I requested something for my room and nobody brought it",
+        "I want to change the bed",
+        "The bed is too small I want to change it",
+        "The bathroom is not clean and there are bugs",
+        "I need a new blanket",
+        "Please clean my room",
+        "ابغى مناشف جديدة",
+        "طلبت موية للغرفة وما وصلت",
+        "ابغى اغير السرير",
+        "الحمام مو نظيف وفيه حشرات",
+        "ابغى بطانية جديدة",
 
-        # English Maintenance
+        # Maintenance
         "The air conditioner is hot",
-        "The AC is leaking water",
+        "The air conditioner is leaking water",
         "The AC needs to be replaced",
         "The shower is broken",
         "Water is leaking from the ceiling",
-
-        # Housekeeping
-        "الحمام مو نظيف",
-        "الحمام فيه حشرات",
-        "الغرفة تحتاج تنظيف",
-        "السرير مو مرتب",
-        "ابغى اغير السرير",
-        "السرير صغير وابغى اغيره",
-        "ابغى منشفة جديدة",
-        "طلبت موية للغرفة وما وصلت",
-        "طلبت شيء للغرفة وما جاء",
-        "I need a new towel",
-        "I requested water but it did not arrive",
-        "I want to change the bed",
-        "The bed is too small I want to change it",
-        "The bathroom is dirty and there are bugs",
-
-        # Reception
-        "موظف الاستقبال تعامل معي بطريقة سيئة",
-        "The receptionist was rude to me",
+        "The refrigerator is not cooling",
+        "المكيف حار",
+        "المكيف ينقط ماء",
+        "المكيف يحتاج تغيير",
+        "الشاور خربان",
+        "الثلاجة ما تبرد",
 
         # Food and Beverage
-        "الفطور كان سيئ والأكل بارد",
-        "The restaurant food was cold",
+        "The restaurant food is cold",
+        "The breakfast was terrible",
+        "الأكل بارد",
+        "الفطور سيئ",
 
-        # Information Technology
-        "الواي فاي يفصل كل شوي",
-        "The WiFi keeps disconnecting",
-
-        # Laundry
-        "ملابسي ضاعت من المغسلة",
-        "My clothes were lost by the laundry",
-
-        # Parking
-        "ما لقيت موقف لسيارتي",
-        "I cannot find a parking space",
+        # Reception
+        "The receptionist was rude to me",
+        "موظف الاستقبال تعامل معي بطريقة سيئة",
 
         # Reservations
-        "ابغى اغير تاريخ الحجز",
         "I want to change my reservation date",
+        "ابغى اغير تاريخ الحجز",
+
+        # Information Technology
+        "The WiFi keeps disconnecting",
+        "الواي فاي يفصل كل شوي",
+
+        # Laundry
+        "My clothes were lost by the laundry",
+        "ملابسي ضاعت من المغسلة",
+
+        # Parking
+        "I cannot find a parking space",
+        "ما لقيت موقف لسيارتي",
 
         # Telephone and Central
-        "تلفون الغرفة ما يشتغل",
         "The room telephone is not working",
+        "تلفون الغرفة ما يشتغل",
 
         # Bell Desk
-        "شنطي ما وصلت للغرفة",
         "My luggage was not delivered to my room",
+        "شنطي ما وصلت للغرفة",
 
         # Guest Relations
-        "الخدمة سيئة وأبغى أكلم المدير",
-        "I am unhappy with the hotel and want to speak to management",
-
-        # Public Areas
-        "الممرات في الفندق مو نظيفة",
-        "The hotel corridors are dirty",
-
-        # Security
-        "شخص غريب دخل غرفتي بدون إذن",
-        "Someone entered my room without permission",
+        "I want to speak to the manager about poor service",
+        "الخدمة سيئة وابغى اكلم المدير",
 
         # Unclear
-        "عندي مشكلة",
-        "I have a problem"
+        "I have a problem",
+        "عندي مشكلة"
     ]
 
-    print("\nAL SHOHADA HOTEL AI CLASSIFICATION TEST")
+    print("\nAL SHOHHADA HOTEL AI CLASSIFICATION TEST")
     print("=" * 60)
 
     print("Loading Hugging Face model...")
