@@ -218,21 +218,21 @@ def normalize_text(value):
 
     # The tatweel is a decorative extension in Arabic writing,
     # so removing it does not change the complaint's meaning.
-    text = text.replace("Ù", "")
+    text = text.replace("ـ", "")
 
     # These mappings standardize Arabic letters that can appear in
     # different written forms, helping reduce spelling variation.
     replacements = {
-        "Ø£": "Ø§",
-        "Ø¥": "Ø§",
-        "Ø¢": "Ø§",
-        "Ù±": "Ø§",
-        "Ù": "Ù",
-        "Ø¤": "Ù",
-        "Ø¦": "Ù",
-        "Ø©": "Ù",
-        "Ú©": "Ù",
-        "Û": "Ù"
+        "أ": "ا",
+        "إ": "ا",
+        "آ": "ا",
+        "ٱ": "ا",
+        "ى": "ي",
+        "ؤ": "و",
+        "ئ": "ي",
+        "ة": "ه",
+        "ک": "ك",
+        "ی": "ي"
     }
 
     # Each mapping is applied to the text so the same normalization
@@ -244,7 +244,7 @@ def normalize_text(value):
     # This makes numbers consistent regardless of the keyboard used.
     text = text.translate(
         str.maketrans(
-            "Ù Ù¡Ù¢Ù£Ù¤Ù¥Ù¦Ù§Ù¨Ù©Û°Û±Û²Û³Û´ÛµÛ¶Û·Û¸Û¹",
+            "٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹",
             "01234567890123456789"
         )
     )
@@ -265,58 +265,58 @@ def normalize_text(value):
     # The list includes informal words and Arabic spellings of English
     # department terms that guests may use in everyday complaints.
     arabic_replacements = {
-        "Ø§Ø¨ØºØ§": "Ø§Ø¨ØºÙ",
-        "Ø§Ø¨Ù": "Ø§Ø¨ØºÙ",
-        "Ø§Ø¨ÙÙ": "Ø§Ø¨ØºÙ",
-        "Ø¹Ø§ÙØ²": "Ø§Ø¨ØºÙ",
-        "ÙÙÙØ§": "ÙÙÙØ©",
-        "ÙÙÙÙ": "ÙÙÙØ©",
-        "ÙÙØ§Ø©": "ÙÙØ§Ù",
-        "ÙØ§ÙÙØ§Ù": "ÙØ§Ù ÙØ§Ù",
-        "ÙÙ ÙØ§Ù": "ÙØ§Ù ÙØ§Ù",
-        "Ø§Ø³Ø§ÙØ³ÙØ±": "ÙØµØ¹Ø¯",
-        "Ø§ÙØªÙÙ": "ÙÙØ¯Ù",
-        "ØªÙØ§ÙÙØª": "ÙØ±Ø­Ø§Ø¶",
-        "Ø§ÙÙØ±Ø­Ø§Ø¶": "ÙØ±Ø­Ø§Ø¶",
-        "ÙØ±Ø§Ø­ÙØ¶": "ÙØ±Ø­Ø§Ø¶",
-        "Ø§ÙØ­ÙØ§ÙØ§Øª": "Ø­ÙØ§Ù",
-        "Ø­ÙØ§ÙØ§Øª": "Ø­ÙØ§Ù",
-        "ÙÙØ§ÙØ§Øª": "Ø´Ø±Ø§Ø´Ù",
-        "Ø§ÙÙÙØ§ÙØ§Øª": "Ø´Ø±Ø§Ø´Ù",
-        "ÙÙØ§Ø¡Ø§Øª": "Ø´Ø±Ø§Ø´Ù",
-        "ÙÙØ·": "ÙÙØ§Ø´Ù",
-        "ÙÙØ·Ù": "ÙÙØ´ÙÙ",
-        "ÙØ®Ø¯Ø§Øª": "ÙØ®Ø¯Ù",
-        "ÙØ³Ø§Ø¯Ø§Øª": "ÙØ®Ø¯Ù",
-        "Ø¨Ø·Ø§ÙÙØ§Øª": "Ø¨Ø·Ø§ÙÙÙ",
-        "ÙÙØ¨Ø§Øª": "ÙÙØ¨Ù",
-        "Ø§ÙÙØ§Ø´": "ÙÙØ´",
-        "ÙÙÙÙØ§Øª": "ÙÙÙÙ",
-        "Ø­Ø¬ÙØ²Ø§Øª": "Ø­Ø¬Ø²",
-        "Ø«ÙØ§Ø¬Ø§Øª": "Ø«ÙØ§Ø¬Ù",
-        "ÙØºØ§Ø³Ù": "ÙØºØ³ÙÙ",
-        "Ø­ÙÙÙØ§Øª": "Ø­ÙÙÙÙ",
-        "Ø¨ÙØ§Ø¹Ø§Øª": "Ø¨ÙØ§Ø¹Ù",
-        "Ø³ÙÙÙÙØ§Øª": "Ø³ÙÙÙÙ",
-        "Ø±ÙØ³Ø¨Ø´Ù": "Ø§Ø³ØªÙØ¨Ø§Ù",
-        "ÙØ±ÙÙØª Ø¯ÙØ³Ù": "Ø§Ø³ØªÙØ¨Ø§Ù",
-        "ÙØ§ÙØ³ ÙÙØ¨ÙÙ": "housekeeping",
-        "ÙØ§ÙØ³ÙÙØ¨ÙØ¬": "housekeeping",
-        "ÙÙÙØªÙÙÙØ³": "maintenance",
-        "ÙØ§ÙØªÙÙØ³": "maintenance",
-        "Ø±ÙÙ Ø³ÙØ±ÙØ³": "room service",
-        "Ø±ÙÙØ³ÙØ±ÙØ³": "room service",
-        "ÙØ§ÙØ¯Ø±Ù": "laundry",
-        "ÙØ§ÙØ¯Ø±Ù": "laundry",
-        "Ø¨Ø§Ø±ÙÙÙ": "parking",
-        "Ø¨Ø§Ø±ÙÙÙØ¬": "parking",
-        "Ø³ÙÙÙÙØ±ØªÙ": "security",
-        "Ø³ÙÙØ±ØªÙ": "security",
-        "Ø±ÙØ²Ø±ÙÙØ´Ù": "reservations",
-        "Ø±Ø²Ø±ÙÙØ´Ù": "reservations",
-        "ÙÙØ¯ Ø§ÙØ¯ Ø¨ÙØ±ÙØ¬": "food and beverage",
-        "Ø§ÙØ¨Ø±ÙØªØ±": "operator",
-        "Ø§ÙØ¨Ø±ÙØªÙØ±": "operator"
+        "ابغا": "ابغى",
+        "ابي": "ابغى",
+        "ابيك": "ابغى",
+        "عايز": "ابغى",
+        "مويا": "موية",
+        "مويه": "موية",
+        "مياة": "مياه",
+        "وايفاي": "واي فاي",
+        "وي فاي": "واي فاي",
+        "اسانسير": "مصعد",
+        "اوتيل": "فندق",
+        "تواليت": "مرحاض",
+        "المرحاض": "مرحاض",
+        "مراحيض": "مرحاض",
+        "الحمامات": "حمام",
+        "حمامات": "حمام",
+        "ملايات": "شراشف",
+        "الملايات": "شراشف",
+        "ملاءات": "شراشف",
+        "فوط": "مناشف",
+        "فوطه": "منشفه",
+        "مخدات": "مخده",
+        "وسادات": "مخده",
+        "بطانيات": "بطانيه",
+        "لمبات": "لمبه",
+        "افياش": "فيش",
+        "مكيفات": "مكيف",
+        "حجوزات": "حجز",
+        "ثلاجات": "ثلاجه",
+        "مغاسل": "مغسله",
+        "حنفيات": "حنفيه",
+        "بلاعات": "بلاعه",
+        "سيفونات": "سيفون",
+        "ريسبشن": "استقبال",
+        "فرونت ديسك": "استقبال",
+        "هاوس كيبنق": "housekeeping",
+        "هاوسكيبنج": "housekeeping",
+        "مينتيننس": "maintenance",
+        "مانتننس": "maintenance",
+        "روم سيرفس": "room service",
+        "رومسيرفس": "room service",
+        "لاندري": "laundry",
+        "لاندرى": "laundry",
+        "باركنق": "parking",
+        "باركينج": "parking",
+        "سيكيورتي": "security",
+        "سكورتي": "security",
+        "ريزرفيشن": "reservations",
+        "رزرفيشن": "reservations",
+        "فود اند بفريج": "food and beverage",
+        "اوبريتر": "operator",
+        "اوبريتور": "operator"
     }
 
     # The dictionary is processed item by item so all listed expressions
@@ -359,7 +359,7 @@ def clean_complaint(text):
     # country-code formats and Arabic or Persian numerals.
     # Contact numbers do not contribute to the department prediction.
     text = re.sub(
-        r"(?<!\w)(?:\\+?966|0)?[0-9Ù -Ù©Û°-Û¹]{8,12}(?!\w)",
+        r"(?<!\w)(?:\\+?966|0)?[0-9٠-٩۰-۹]{8,12}(?!\w)",
         " ",
         text
     )
@@ -392,108 +392,135 @@ def get_classifier():
 
 
 # =========================================================
+# Department Weighting
+# =========================================================
+
+# These examples add contextual weight to a department when the complaint
+# clearly describes one of its responsibilities. The AI remains the main source.
+DEPARTMENT_HINTS = {
+    "Housekeeping": [
+        "تنظيف", "نظيف", "نظافه", "وسخ", "متسخ", "غبار", "ترتيب", "رتب",
+        "شراشف", "منشفه", "مخده", "سرير", "حمام يحتاج تنظيف", "bathroom needs cleaning",
+        "room cleaning", "dirty room", "dirty bathroom", "cleanliness", "tidy", "dust"
+    ],
+    "Maintenance": [
+        "عطل", "خربان", "ما يشتغل", "لا يعمل", "تسريب", "تهريب", "مكيف", "كهرباء",
+        "لمبه", "حنفيه", "بلاعه", "سيفون", "تصليح", "broken", "not working", "leak",
+        "repair", "air conditioner", "electrical", "plumbing", "fault"
+    ],
+    "Reception": [
+        "استقبال", "تسجيل الدخول", "تسجيل الخروج", "مفتاح الغرفه", "فاتوره", "دفع",
+        "check in", "check out", "front desk", "reception", "room key", "bill", "payment"
+    ],
+    "Food and Beverage": [
+        "مطعم", "بوفيه", "فطور", "غداء", "عشاء", "اكل", "طعام", "بارد", "الطعم",
+        "restaurant", "buffet", "breakfast", "food", "meal", "cold food", "taste"
+    ],
+    "Room Service": [
+        "طلب للغرفه", "طلب غرفه", "خدمه الغرف", "ما وصل الطلب", "توصيل للغرفه",
+        "room service", "room order", "deliver to room", "order did not arrive"
+    ],
+    "Telephone and Central": [
+        "تلفون", "هاتف الغرفه", "اتصال", "اوبريتر", "operator", "telephone", "room phone", "wake up call"
+    ],
+    "Bell Desk": [
+        "شنطه", "شنط", "حقائب", "عفش", "امتعه", "luggage", "baggage", "suitcase"
+    ],
+    "Laundry": [
+        "غسيل الملابس", "مغسله", "ملابسي", "كي الملابس", "laundry", "washing clothes", "ironing", "lost clothes"
+    ],
+    "Information Technology": [
+        "واي فاي", "انترنت", "شبكه", "كمبيوتر", "طابعه", "wifi", "wi fi", "internet", "network", "printer", "computer"
+    ],
+    "Guest Relations": [
+        "موظف سيء", "تعامل سيء", "اسلوب الموظف", "مدير", "تعويض", "غير راضي", "rude staff",
+        "poor service", "manager", "compensation", "unhappy"
+    ],
+    "Reservations": [
+        "حجز", "تغيير الحجز", "الغاء الحجز", "تاريخ الحجز", "تأكيد الحجز", "reservation",
+        "booking", "cancel booking", "change booking", "booking date"
+    ],
+    "Parking": [
+        "موقف", "مواقف", "سياره", "باركنق", "parking", "car park", "valet"
+    ]
+}
+
+
+def get_department_hint_scores(text):
+    """Return small contextual boosts for departments mentioned by complaint meaning."""
+    hint_scores = {department: 0.0 for department in DEPARTMENTS}
+    for department, hints in DEPARTMENT_HINTS.items():
+        matches = [hint for hint in hints if hint in text]
+        if matches:
+            # Multiple matching clues strengthen the department, up to a limit.
+            hint_scores[department] = min(0.60, 0.30 + 0.12 * (len(matches) - 1))
+    return hint_scores
+
+
+# =========================================================
 # AI Complaint Classification
 # =========================================================
 
-# This function performs the complete classification flow:
-# cleaning the input, getting model predictions, and selecting a department.
 def analyze_complaint(complaint, language="Arabic"):
-
-    # Clean and normalize the complaint so the model receives
-    # a consistent text input without contact information.
     text = clean_complaint(complaint)
 
-    # Empty or extremely short complaints may not provide enough context.
-    # They are sent for review rather than receiving an unreliable department.
     if not text or len(text.split()) < 2:
+        return {"department": NEEDS_REVIEW, "confidence": 0.0, "top_predictions": []}
 
-        # Return a consistent result format with no predictions
-        # and a zero confidence value because the model was not used.
-        return {
-            "department": NEEDS_REVIEW,
-            "confidence": 0.0,
-            "top_predictions": []
-        }
+    try:
+        model = get_classifier()
+        result = model(
+            text,
+            candidate_labels=MODEL_LABELS,
+            hypothesis_template="This hotel complaint concerns {}.",
+            multi_label=False
+        )
+    except Exception as exc:
+        print(f"AI model error: {exc}")
+        return {"department": NEEDS_REVIEW, "confidence": 0.0, "top_predictions": [], "error": str(exc)}
 
-    # Retrieve the classifier; the cached function avoids reloading
-    # the pretrained model for every complaint.
-    model = get_classifier()
-
-    # The model compares the complaint with all department descriptions.
-    # English candidate descriptions are kept consistent even when the
-    # original complaint is Arabic. The hypothesis template frames each
-    # candidate as a possible subject of the hotel complaint.
-    # multi_label=False makes the candidates compete for the main prediction.
-    result = model(
-        text,
-        candidate_labels=MODEL_LABELS,
-        hypothesis_template="This hotel complaint concerns {}.",
-        multi_label=False
-    )
-
-    # This list will store department names, confidence scores,
-    # and the original labels returned by the model.
-    predictions = []
-
-    # Each model label is paired with its score so both can be
-    # converted into the application's result format.
-    for label, score in zip(
-        result["labels"],
-        result["scores"]
-    ):
-
-        # Needs Review is the default until a department description matches.
+    ai_scores = {}
+    for label, score in zip(result["labels"], result["scores"]):
         department = NEEDS_REVIEW
-
-        # Find the department name connected to the model's descriptive label.
         for name, description in DEPARTMENT_LABELS.items():
-
-            # When the label matches a department description,
-            # keep its official department name and stop the search.
             if label == description:
                 department = name
                 break
-
-        # The unclear candidate is always mapped to Needs Review
-        # instead of being treated as a hotel department.
         if label == UNCLEAR_LABEL:
             department = NEEDS_REVIEW
+        ai_scores[department] = float(score)
 
-        # Store the prediction in a structured format.
-        # The score is rounded for readable display, while the original
-        # label is retained for inspection of the model's result.
-        predictions.append({
-            "department": department,
-            "confidence": round(float(score), 4),
-            "label": label
-        })
+    hint_scores = get_department_hint_scores(text)
+    combined_scores = {}
 
-    # If no predictions are returned, use the review status
-    # and an empty list to keep the output structure predictable.
-    if not predictions:
+    for department in DEPARTMENTS:
+        ai_score = ai_scores.get(department, 0.0)
+        hint_score = hint_scores.get(department, 0.0)
+        combined_scores[department] = (0.70 * ai_score) + (0.30 * hint_score)
 
-        return {
-            "department": NEEDS_REVIEW,
-            "confidence": 0.0,
-            "top_predictions": []
-        }
+    # Keep Needs Review available when the AI itself considers the complaint unclear.
+    combined_scores[NEEDS_REVIEW] = ai_scores.get(NEEDS_REVIEW, 0.0)
 
-    # The model ranks labels by relevance, so the first prediction
-    # is used as the highest-ranked candidate.
+    predictions = [
+        {"department": department, "confidence": round(score, 4),
+         "ai_confidence": round(ai_scores.get(department, 0.0), 4),
+         "weight_score": round(hint_scores.get(department, 0.0), 4)}
+        for department, score in combined_scores.items()
+    ]
+    predictions.sort(key=lambda item: item["confidence"], reverse=True)
+
     best = predictions[0]
+    second_score = predictions[1]["confidence"] if len(predictions) > 1 else 0.0
+    ai_best_score = max(ai_scores.values()) if ai_scores else 0.0
+    has_clear_hint = any(score > 0 for score in hint_scores.values())
 
-    # If the best candidate is unclear, the complaint needs manual review.
-    if best["department"] == NEEDS_REVIEW:
-
+    if best["department"] == NEEDS_REVIEW or (best["confidence"] < 0.25 and not has_clear_hint):
         department = NEEDS_REVIEW
-
-    # Otherwise, use the department associated with the top prediction.
+    elif best["confidence"] < 0.30 or (best["confidence"] - second_score < 0.025 and not has_clear_hint):
+        department = NEEDS_REVIEW
     else:
-
         department = best["department"]
 
-    # Return the final department and its score, together with up to
-    # five ranked alternatives that can help inspect the model's decision.
     return {
         "department": department,
         "confidence": best["confidence"],
@@ -576,27 +603,27 @@ if __name__ == "__main__":
     # They also include unclear complaints to check how the model
     # responds when the guest does not provide a specific issue.
     tests = [
-        "Ø§ÙÙÙÙÙ ÙØ§ ÙØ¨Ø±Ø¯",
+        "المكيف ما يبرد",
         "The air conditioner is not cooling",
-        "Ø§ÙØ­ÙØ§Ù ÙØ­ØªØ§Ø¬ ØªÙØ¸ÙÙ",
+        "الحمام يحتاج تنظيف",
         "The bathroom needs cleaning",
-        "Ø·ÙØ¨Øª Ø¹Ø´Ø§Ø¡ ÙÙØºØ±ÙØ© ÙÙØ§ ÙØµÙ",
+        "طلبت عشاء للغرفة وما وصل",
         "I ordered dinner to my room but it never arrived",
-        "Ø§ÙÙØ§Ù ÙØ§Ù ÙÙØµÙ",
+        "الواي فاي يفصل",
         "The WiFi keeps disconnecting",
-        "ÙÙØ§Ø¨Ø³Ù Ø¶Ø§Ø¹Øª ÙÙ Ø§ÙÙØºØ³ÙØ©",
+        "ملابسي ضاعت من المغسلة",
         "My clothes were lost by the laundry",
-        "ÙØ§ ÙÙÙØª ÙÙÙÙ ÙØ³ÙØ§Ø±ØªÙ",
+        "ما لقيت موقف لسيارتي",
         "I cannot find a parking space",
-        "Ø§Ø¨ØºÙ Ø§ØºÙØ± ØªØ§Ø±ÙØ® Ø§ÙØ­Ø¬Ø²",
+        "ابغى اغير تاريخ الحجز",
         "I want to change my reservation date",
-        "ÙÙØ¸Ù Ø§ÙØ§Ø³ØªÙØ¨Ø§Ù ØªØ¹Ø§ÙÙ ÙØ¹Ù Ø¨Ø·Ø±ÙÙØ© Ø³ÙØ¦Ø©",
+        "موظف الاستقبال تعامل معي بطريقة سيئة",
         "The receptionist was rude to me",
-        "ØªÙÙÙÙ Ø§ÙØºØ±ÙØ© ÙØ§ ÙØ´ØªØºÙ",
+        "تلفون الغرفة ما يشتغل",
         "The room telephone is not working",
-        "Ø´ÙØ·Ù ÙØ§ ÙØµÙØª ÙÙØºØ±ÙØ©",
+        "شنطي ما وصلت للغرفة",
         "My luggage was not delivered to my room",
-        "Ø¹ÙØ¯Ù ÙØ´ÙÙØ©",
+        "عندي مشكلة",
         "I have a problem"
     ]
 
