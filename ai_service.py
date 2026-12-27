@@ -3,14 +3,6 @@ import unicodedata
 from functools import lru_cache
 from transformers import pipeline
 
-# I used these libraries to clean the complaint text and run the AI model.
-
-# =========================================================
-# Al Shohada Hotel - AI Complaint Classification
-# Hugging Face Multilingual Zero-Shot Model
-# Supports Arabic and English complaints
-# =========================================================
-
 # I chose this multilingual model because the system needs to understand both Arabic and English complaints.
 MODEL_NAME = "Horizon-Labs/multilingualzeroshot-base"
 
