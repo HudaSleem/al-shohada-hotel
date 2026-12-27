@@ -4,9 +4,9 @@ from functools import lru_cache
 from transformers import pipeline
 
 # Hugging Face multilingual zero-shot classification model
-MODEL_NAME = "Horizon-Labs/multilingualzeroshot-small"
+MODEL_NAME = "Horizon-Labs/multilingualzeroshot-base"
 
-# Complaints that cannot be classified confidently
+# Complaints that cannot be classified clearly
 NEEDS_REVIEW = "Needs Review"
 
 # Hotel departments
@@ -25,113 +25,191 @@ DEPARTMENTS = [
     "Reservations",
 ]
 
-# Bilingual descriptions and complaint examples for each department.
-# The model uses these descriptions to compare the complaint meaning
-# with the responsibilities of each hotel department.
+# Detailed bilingual department descriptions.
+# The AI compares the complaint meaning with these descriptions.
+# These descriptions do not train the model.
+# Classification is performed by the pretrained AI model.
 
 DEPARTMENT_LABELS = {
 
     "Housekeeping": """
-    Housekeeping department responsible for room cleaning,
-    bathroom cleaning, toilet cleaning, room arrangement,
-    cleanliness, hygiene, dirty rooms, dirty bathrooms,
-    dirty floors, dirty towels, cleaning guest rooms,
-    housekeeping service and room tidiness.
+    Housekeeping department responsible for cleaning guest rooms,
+    bathrooms, toilets, floors, furniture, beds and hotel rooms.
+    Room cleanliness, bathroom hygiene, room arrangement,
+    dirty rooms, dusty furniture, dirty floors,
+    floor cleaning, dirty carpets, unpleasant room smells,
+    bad bathroom odors, insects inside guest rooms,
+    cockroaches, ants, flies, mosquitoes, bugs,
+    pest problems inside rooms, dirty bed covers,
+    changing bed covers, dirty blankets, bed sheets,
+    pillow covers, bed linen, bedding cleanliness,
+    room cleaning requests, bathroom cleaning requests,
+    unclean toilets, dirty shower areas, dirty sinks,
+    housekeeping service, room tidiness,
+    cleaning guest rooms, cleaning after guests,
+    room needs cleaning, room needs arranging,
+    dirty towels, missing towels, dusty room,
+    unpleasant smell in the room, dirty bedding.
 
     قسم التدبير الفندقي المسؤول عن تنظيف الغرف والحمامات
-    ودورات المياه وترتيب الغرف والنظافة العامة.
-    الحمام غير نظيف، المرحاض يحتاج تنظيف، دورة المياه متسخة،
+    ودورات المياه والأرضيات والأثاث والأسرة.
+    تنظيف الغرف، تنظيف الحمامات، نظافة الغرفة،
+    الحمام غير نظيف، المرحاض متسخ،
+    الأرضيات غير نظيفة، تنظيف الأرضيات،
     الغرفة تحتاج تنظيف، الغرفة تحتاج ترتيب،
-    الأرضيات غير نظيفة، المناشف متسخة،
-    رائحة كريهة في الحمام، النظافة سيئة،
-    تنظيف غرفة النزيل، ترتيب الأثاث،
-    تنظيف الحمام، الغرفة غير مرتبة.
+    الغرفة غير مرتبة، الأثاث مغبر،
+    السجاد متسخ، رائحة كريهة في الغرفة،
+    روائح مزعجة في الحمام، رائحة الحمام سيئة،
+    وجود حشرات في الغرفة، حشرات في الحمام،
+    صراصير، نمل، ذباب، بعوض، بق،
+    مشكلة حشرات داخل الغرفة،
+    غطاء السرير متسخ، غطاء السرير يحتاج تغيير،
+    البطانية متسخة، الشراشف غير نظيفة،
+    مفارش السرير متسخة، تغيير أغطية السرير،
+    تنظيف المفروشات، تنظيف السرير،
+    المناشف متسخة، المناشف تحتاج تغيير،
+    طلب تنظيف الغرفة، طلب تنظيف الحمام،
+    المرحاض يحتاج تنظيف، المغسلة متسخة،
+    منطقة الاستحمام غير نظيفة،
+    الغرفة فيها غبار، نظافة الغرفة سيئة.
     """,
 
     "Maintenance": """
     Maintenance department responsible for repairing
-    broken equipment, air conditioning, electrical systems,
-    plumbing, water leaks, blocked drains, broken toilets,
-    broken showers, room repairs, technical faults,
-    lights not working, AC not cooling and facility defects.
+    hotel facilities, room equipment, air conditioning,
+    electrical systems, plumbing, water leaks,
+    broken toilets, blocked drains, broken showers,
+    damaged sinks, broken furniture, faulty appliances,
+    room technical problems, lights not working,
+    television not working, refrigerator not working,
+    air conditioner not working, AC not cooling,
+    AC leaking water, heating problems,
+    electrical faults, power problems,
+    water pressure problems, plumbing faults,
+    broken door locks, damaged room doors,
+    elevator breakdowns, technical building repairs,
+    equipment malfunction and facility defects.
 
-    قسم الصيانة المسؤول عن إصلاح الأعطال والمعدات
-    والتكييف والكهرباء والسباكة.
-    المكيف لا يعمل، المكيف لا يبرد، عطل في التكييف،
-    تسرب الماء، انسداد المرحاض، الدش لا يعمل،
-    المغسلة معطلة، الأنوار لا تعمل،
-    مشكلة في الكهرباء، جهاز الغرفة لا يعمل،
-    عطل في التلفزيون، إصلاح الغرفة،
-    مشكلة تقنية في تجهيزات الغرفة.
+    قسم الصيانة المسؤول عن إصلاح مرافق الفندق
+    وأجهزة الغرف والتكييف والكهرباء والسباكة.
+    المكيف لا يعمل، المكيف لا يبرد،
+    عطل في التكييف، تسرب ماء من المكيف،
+    مشكلة في درجة حرارة الغرفة،
+    الأنوار لا تعمل، الكهرباء لا تعمل،
+    التلفزيون لا يعمل، الثلاجة لا تعمل،
+    مشكلة في الأجهزة الكهربائية،
+    تسرب الماء من الأنابيب،
+    ضعف ضغط الماء، مشكلة في السباكة،
+    المرحاض مسدود، انسداد تصريف المياه،
+    الدش لا يعمل، تسرب الماء في الحمام،
+    باب الغرفة لا يقفل، قفل الباب معطل،
+    الأثاث مكسور، عطل في تجهيزات الغرفة،
+    المصعد معطل، مشكلة فنية في المبنى،
+    إصلاح مرافق الفندق، خلل في الأجهزة.
     """,
 
     "Reception": """
-    Reception department responsible for front desk,
-    check in, check out, reception service,
-    front desk staff, waiting at reception,
-    guest registration, room key problems,
-    reception communication and arrival service.
+    Reception department responsible for front desk services,
+    guest check-in, check-out, guest registration,
+    room keys, reception staff, arrival procedures,
+    departure procedures, front desk communication,
+    reception waiting times, guest identification,
+    reception service quality, registration problems,
+    room key card problems and front desk assistance.
 
-    قسم الاستقبال المسؤول عن تسجيل الدخول والخروج
-    وخدمة مكتب الاستقبال واستقبال النزلاء.
+    قسم الاستقبال المسؤول عن خدمة مكتب الاستقبال
+    وتسجيل الدخول والخروج واستقبال النزلاء.
     مشكلة في تسجيل الدخول، مشكلة في تسجيل الخروج،
-    التأخير في الاستقبال، موظف الاستقبال لا يتعاون،
-    مشكلة في بطاقة الغرفة، انتظار طويل عند الاستقبال،
-    سوء خدمة الاستقبال، مشكلة في إجراءات الوصول،
-    موظف الاستقبال لا يرد، مشكلة في تسجيل النزيل.
+    التأخير في الاستقبال، انتظار طويل عند الاستقبال،
+    موظف الاستقبال لا يتعاون،
+    سوء تعامل موظف الاستقبال،
+    مشكلة في بطاقة الغرفة،
+    بطاقة الغرفة لا تعمل،
+    مشكلة في إجراءات الوصول،
+    مشكلة في تسجيل النزيل،
+    خدمة الاستقبال سيئة،
+    موظف الاستقبال لا يرد،
+    مشكلة في التواصل مع الاستقبال،
+    تأخير تسليم الغرفة عند الوصول،
+    مشكلة في إجراءات المغادرة.
     """,
 
     "Parking": """
-    Parking department responsible for car parking,
-    parking spaces, parking capacity, vehicle access,
+    Parking department responsible for hotel parking,
+    parking spaces, vehicle access, parking capacity,
     narrow parking spaces, parking availability,
-    parking security and parking area problems.
+    car parking assistance, parking security,
+    parking area organization, parking entry and exit,
+    parking space size, vehicle maneuvering problems,
+    insufficient parking spaces and parking congestion.
 
-    قسم المواقف المسؤول عن مواقف السيارات ومساحتها
-    وتوفرها وسهولة دخول السيارات وخروجها.
-    الموقف صغير، الموقف ضيق، السيارة لا تتسع في الموقف،
+    قسم المواقف المسؤول عن مواقف السيارات
+    ومساحتها وتوفرها وتنظيمها ودخول السيارات وخروجها.
+    الموقف صغير، الموقف ضيق،
+    موقف السيارة لا يتسع للسيارة،
     مساحة موقف السيارة غير كافية،
-    صعوبة الوقوف، لا يوجد موقف متاح،
-    المواقف مزدحمة، مشكلة في دخول السيارة،
-    مشكلة في الخروج من المواقف.
+    صعوبة الوقوف في الموقف،
+    المواقف مزدحمة، لا يوجد موقف متاح،
+    عدد المواقف غير كاف،
+    مشكلة في دخول السيارة،
+    مشكلة في الخروج من المواقف،
+    المواقف تحتاج تنظيم،
+    صعوبة تحريك السيارة في الموقف،
+    موقف السيارة ضيق جدًا.
     """,
 
     "Food and Beverage": """
-    Food and Beverage department responsible for restaurant,
-    food quality, food taste, meals, breakfast,
-    dining service, restaurant cleanliness,
-    food temperature, spoiled food and restaurant staff.
+    Food and Beverage department responsible for restaurant
+    services, food quality, food taste, meal preparation,
+    breakfast, lunch, dinner, buffet services,
+    restaurant cleanliness, food temperature,
+    spoiled food, food safety, dining areas,
+    restaurant staff, restaurant waiting times,
+    missing food items, poor meal quality,
+    dining experience and restaurant service.
 
-    قسم الأغذية والمشروبات المسؤول عن المطعم
+    قسم الأغذية والمشروبات المسؤول عن المطاعم
     وجودة الطعام والوجبات وخدمة تناول الطعام.
     الطعام سيئ، الأكل بارد، الطعام غير طازج،
-    الفطور سيئ، جودة الطعام منخفضة،
-    المطعم غير نظيف، الوجبة ناقصة،
-    طعم الأكل غير جيد، تأخر الطعام في المطعم،
-    مشكلة في بوفيه الإفطار، سوء خدمة المطعم.
+    جودة الطعام منخفضة، طعم الأكل غير جيد،
+    الفطور سيئ، بوفيه الإفطار سيئ،
+    الوجبة ناقصة، الطعام غير ناضج،
+    الطعام فاسد، المطعم غير نظيف،
+    تأخر الطعام في المطعم،
+    سوء خدمة المطعم، مشكلة في الوجبات،
+    مشكلة في بوفيه الإفطار،
+    نقص أصناف الطعام،
+    منطقة تناول الطعام غير نظيفة.
     """,
 
     "Room Service": """
-    Room Service department responsible for food and drinks
-    delivered to guest rooms, in-room dining,
-    room orders, delayed room service,
-    missing room service items and service requests
-    delivered directly to the guest room.
+    Room Service department responsible for delivering
+    food, drinks and requested items directly to guest rooms.
+    In-room dining, room food orders, drink orders,
+    delayed room service, missing room service items,
+    incorrect room orders, room service staff,
+    food delivery to rooms, guest room requests,
+    delayed delivery of meals and room service availability.
 
-    قسم خدمة الغرف المسؤول عن طلبات الطعام والشراب
-    التي تصل إلى غرفة النزيل.
-    طلب الطعام إلى الغرفة، خدمة الغرف متأخرة،
-    طلب مشروبات للغرفة، الطعام لم يصل إلى الغرفة،
-    الطلب ناقص، طلب خدمة غرف،
-    تأخر توصيل الطعام، طلب وجبة داخل الغرفة،
-    خدمة الغرف لا تستجيب.
+    قسم خدمة الغرف المسؤول عن توصيل الطعام
+    والمشروبات والطلبات إلى غرف النزلاء.
+    طلب الطعام إلى الغرفة، طلب مشروبات للغرفة،
+    خدمة الغرف متأخرة، الطعام لم يصل إلى الغرفة،
+    الطلب ناقص، الطلب وصل خطأ،
+    طلب وجبة داخل الغرفة،
+    تأخر توصيل الطعام إلى الغرفة،
+    خدمة الغرف لا تستجيب،
+    طلب أدوات أو مستلزمات للغرفة،
+    طلب خدمة غرف، تأخر تنفيذ طلب الغرفة.
     """,
 
     "Telephone and Central": """
-    Telephone and Central department responsible for hotel
-    phone systems, room telephone, central switchboard,
-    telephone calls, call transfers, phone line faults
-    and communication through hotel telephone services.
+    Telephone and Central department responsible for
+    hotel telephone systems, room telephones,
+    central switchboard, internal calls,
+    external calls, call transfers, phone lines,
+    telephone connection problems, call reception,
+    room telephone malfunction and central communication.
 
     قسم الهاتف والسنترال المسؤول عن هواتف الفندق
     والاتصالات الداخلية والخارجية والسنترال.
@@ -139,29 +217,41 @@ DEPARTMENT_LABELS = {
     لا أستطيع الاتصال بالاستقبال من الغرفة،
     مشكلة في خط الهاتف، السنترال لا يرد،
     الاتصال لا يصل، الهاتف لا يستقبل المكالمات،
-    مشكلة في تحويل المكالمات.
+    مشكلة في تحويل المكالمات،
+    مشكلة في الاتصال الداخلي،
+    الهاتف يفصل أثناء المكالمة،
+    مشكلة في خدمة الهاتف.
     """,
 
     "Bell Desk": """
     Bell Desk department responsible for luggage handling,
-    baggage assistance, carrying bags,
-    luggage delivery, luggage storage,
-    guest arrival and departure luggage support.
+    baggage assistance, carrying guest bags,
+    luggage delivery to rooms, luggage storage,
+    guest arrival and departure luggage assistance,
+    baggage collection, baggage transportation,
+    porter service and luggage handling requests.
 
     قسم حمل الأمتعة المسؤول عن نقل الحقائب
     ومساعدة النزلاء في الأمتعة عند الوصول والمغادرة.
-    الحقائب لم تصل إلى الغرفة، أحتاج مساعدة في حمل الحقائب،
+    الحقائب لم تصل إلى الغرفة،
+    أحتاج مساعدة في حمل الحقائب،
     تأخر نقل الأمتعة، عامل الحقائب لا يساعد،
-    الأمتعة لم يتم توصيلها، طلب نقل الشنط،
-    خدمة حمل الحقائب سيئة، أحتاج عامل أمتعة.
+    الأمتعة لم يتم توصيلها،
+    طلب نقل الشنط، خدمة حمل الحقائب سيئة،
+    أحتاج عامل أمتعة، الحقائب ثقيلة،
+    مشكلة في استلام الأمتعة،
+    تأخر توصيل الحقائب إلى الغرفة.
     """,
 
     "Laundry": """
     Laundry department responsible for washing,
-    drying, ironing and cleaning clothes,
+    drying, ironing and cleaning guest clothes,
     guest laundry service, missing laundry,
-    damaged clothes, delayed laundry delivery
-    and laundry collection.
+    damaged clothes, delayed laundry delivery,
+    laundry collection, garment care,
+    clothes washing, clothes ironing,
+    laundry pricing, laundry service quality,
+    stained clothes after washing and laundry requests.
 
     قسم المغسلة المسؤول عن غسل وكي وتجفيف الملابس
     وخدمة غسيل ملابس النزلاء.
@@ -170,48 +260,70 @@ DEPARTMENT_LABELS = {
     الملابس تضررت في المغسلة،
     طلب غسيل ملابس، تأخر كي الملابس،
     الملابس مفقودة، خدمة المغسلة سيئة،
-    الملابس تحتاج تنظيف أو كي.
+    الملابس تحتاج تنظيف أو كي،
+    الملابس فيها بقع بعد الغسيل،
+    تأخر استلام الملابس،
+    مشكلة في خدمة غسيل الملابس.
     """,
 
     "Information Technology": """
     Information Technology department responsible for
     hotel internet, WiFi, network connectivity,
     computer systems, software, digital services,
-    technical network problems and IT equipment.
+    electronic systems, IT equipment,
+    network access, wireless connection,
+    internet speed, technical system failures,
+    computer malfunctions, login problems,
+    hotel digital infrastructure and IT support.
 
     قسم تقنية المعلومات المسؤول عن الإنترنت والشبكات
     والأنظمة والأجهزة التقنية.
     الإنترنت لا يعمل، الواي فاي ضعيف،
     لا أستطيع الاتصال بشبكة الفندق،
     مشكلة في الشبكة، الكمبيوتر لا يعمل،
-    النظام الإلكتروني معطل، مشكلة تقنية في النظام،
-    الإنترنت بطيء، كلمة مرور الواي فاي لا تعمل.
+    النظام الإلكتروني معطل،
+    مشكلة تقنية في النظام،
+    الإنترنت بطيء، كلمة مرور الواي فاي لا تعمل،
+    مشكلة في تسجيل الدخول إلى النظام،
+    جهاز الكمبيوتر معطل،
+    مشكلة في الاتصال بالإنترنت،
+    خدمة الإنترنت غير متوفرة.
     """,
 
     "Guest Relations": """
     Guest Relations department responsible for guest
-    satisfaction, handling complaints, staff behavior,
-    guest care, service quality, disrespectful employees,
-    rude staff, employee misconduct,
-    guest safety concerns and complaint follow-up.
+    satisfaction, complaint handling, guest care,
+    employee behavior complaints, rude employees,
+    disrespectful staff, staff aggression,
+    employee misconduct, guest safety concerns,
+    poor customer service, complaint follow-up,
+    guest experience, service recovery,
+    unresolved complaints and staff professionalism.
 
     قسم علاقات النزلاء المسؤول عن رضا النزلاء
     ومتابعة الشكاوى وسلوك الموظفين وجودة الخدمة.
     سوء تعامل الموظفين، موظف غير محترم،
     موظف تعامل معي بطريقة سيئة،
     الموظف حاول يضربني، موظف هددني،
-    موظف يصرخ على النزيل، سوء سلوك موظف،
-    شكوى على أحد الموظفين، عدم احترام النزيل،
+    موظف يصرخ على النزيل،
+    سوء سلوك موظف، شكوى على أحد الموظفين،
+    عدم احترام النزيل، مشكلة مع موظف الفندق،
     أريد تقديم شكوى، لم يتم حل شكواي،
-    الإدارة لم تتعامل مع المشكلة.
+    الإدارة لم تتعامل مع المشكلة،
+    سوء خدمة العملاء، النزيل غير راض عن الخدمة،
+    شكوى تتعلق بسلامة النزيل،
+    تصرف غير مهني من الموظف.
     """,
 
     "Reservations": """
     Reservations department responsible for room bookings,
-    reservation changes, booking confirmation,
+    booking confirmation, reservation changes,
     room allocation, reservation errors,
     room type requests, booking dates,
-    booking cancellations and reservation details.
+    booking cancellations, booking details,
+    room size requests, changing booked rooms,
+    reservation availability, incorrect room assignments,
+    reservation policies and booking modifications.
 
     قسم الحجوزات المسؤول عن حجز الغرف وتأكيد الحجز
     وتغيير تفاصيل الحجز وتخصيص الغرف.
@@ -220,28 +332,33 @@ DEPARTMENT_LABELS = {
     حجز غرفة صغيرة، أريد غرفة أكبر،
     خطأ في تاريخ الحجز، إلغاء الحجز،
     مشكلة في نوع الغرفة المحجوزة،
-    تم تخصيص غرفة غير الغرفة المطلوبة.
+    تم تخصيص غرفة غير الغرفة المطلوبة،
+    طلب تغيير الغرفة بسبب ضيقها،
+    طلب غرفة مختلفة عن الحجز،
+    مشكلة في توفر الغرفة،
+    تغيير تفاصيل الحجز،
+    مشكلة في تأكيد الحجز.
     """,
 }
 
 # Additional label for unclear or unrelated complaints
 UNCLEAR_LABEL = """
-Unclear hotel complaint, unrelated complaint,
-general complaint that does not belong to any hotel department,
-uncertain department, complaint with insufficient information,
+An unclear hotel complaint, a complaint with insufficient information,
+a complaint that does not clearly belong to any hotel department,
+an unrelated complaint, an uncertain department,
 شكوى غير واضحة، شكوى لا تخص أي قسم من أقسام الفندق،
 شكوى عامة، معلومات غير كافية لتحديد القسم،
 شكوى لا يمكن تحديد القسم المسؤول عنها.
 """
 
-# Model candidate labels
+# Labels sent to the AI model
 MODEL_LABELS = list(DEPARTMENT_LABELS.values()) + [UNCLEAR_LABEL]
 
 
 def normalize_text(text):
     """
-    Normalize Arabic and English complaint text.
-    This function cleans text but does not determine the department.
+    Normalize Arabic and English text.
+    This function cleans text without assigning a department.
     """
 
     if not text:
@@ -249,7 +366,6 @@ def normalize_text(text):
 
     text = str(text).strip().lower()
 
-    # Normalize Unicode characters
     text = unicodedata.normalize("NFKC", text)
 
     # Remove Arabic diacritics
@@ -299,7 +415,7 @@ def clean_complaint(complaint):
 def get_classifier():
     """
     Load the pretrained Hugging Face zero-shot model.
-    The model is cached to avoid loading it repeatedly.
+    Cache the model to avoid loading it repeatedly.
     """
 
     return pipeline(
@@ -308,15 +424,32 @@ def get_classifier():
     )
 
 
+def get_department_from_label(label):
+    """
+    Convert the AI predicted label into a department name.
+    """
+
+    for department_name, description in DEPARTMENT_LABELS.items():
+
+        if label == description:
+            return department_name
+
+    if label == UNCLEAR_LABEL:
+        return NEEDS_REVIEW
+
+    return NEEDS_REVIEW
+
+
 def analyze_complaint(complaint, language=None):
     """
-    Analyze a hotel complaint using multilingual zero-shot AI.
-    The model compares the complaint with department descriptions.
+    Analyze a complaint using multilingual zero-shot AI.
+    The AI compares the complaint with department descriptions.
     """
 
     cleaned_complaint = clean_complaint(complaint)
 
     if not cleaned_complaint:
+
         return {
             "department": NEEDS_REVIEW,
             "confidence": 0.0,
@@ -325,6 +458,7 @@ def analyze_complaint(complaint, language=None):
         }
 
     try:
+
         classifier = get_classifier()
 
         result = classifier(
@@ -335,21 +469,12 @@ def analyze_complaint(complaint, language=None):
         )
 
         predicted_label = result["labels"][0]
+
         confidence = float(result["scores"][0])
 
-        # Match the predicted description with its department
-        department = NEEDS_REVIEW
+        department = get_department_from_label(predicted_label)
 
-        for department_name, description in DEPARTMENT_LABELS.items():
-            if predicted_label == description:
-                department = department_name
-                break
-
-        # Keep unclear complaints for human review
-        if predicted_label == UNCLEAR_LABEL:
-            department = NEEDS_REVIEW
-
-        # Confidence threshold for uncertain predictions
+        # Send unclear or low-confidence complaints for review
         if confidence < 0.35:
             department = NEEDS_REVIEW
 
@@ -359,15 +484,8 @@ def analyze_complaint(complaint, language=None):
             result["labels"][:3],
             result["scores"][:3]
         ):
-            predicted_department = NEEDS_REVIEW
 
-            for department_name, description in DEPARTMENT_LABELS.items():
-                if label == description:
-                    predicted_department = department_name
-                    break
-
-            if label == UNCLEAR_LABEL:
-                predicted_department = NEEDS_REVIEW
+            predicted_department = get_department_from_label(label)
 
             top_predictions.append({
                 "department": predicted_department,
@@ -378,10 +496,15 @@ def analyze_complaint(complaint, language=None):
             "department": department,
             "confidence": confidence,
             "top_predictions": top_predictions,
-            "status": "Completed" if department != NEEDS_REVIEW else NEEDS_REVIEW,
+            "status": (
+                "Completed"
+                if department != NEEDS_REVIEW
+                else NEEDS_REVIEW
+            ),
         }
 
     except Exception as e:
+
         print("AI classification error:", str(e))
 
         return {
@@ -403,6 +526,7 @@ def get_department_scores(complaint):
         return {}
 
     try:
+
         classifier = get_classifier()
 
         result = classifier(
@@ -418,18 +542,17 @@ def get_department_scores(complaint):
             result["labels"],
             result["scores"]
         ):
-            for department_name, description in DEPARTMENT_LABELS.items():
-                if label == description:
-                    scores[department_name] = float(score)
-                    break
 
-            if label == UNCLEAR_LABEL:
-                scores[NEEDS_REVIEW] = float(score)
+            department = get_department_from_label(label)
+
+            scores[department] = float(score)
 
         return scores
 
     except Exception as e:
+
         print("AI scoring error:", str(e))
+
         return {}
 
 
@@ -449,7 +572,7 @@ def classify_department(complaint, language=None):
 def start_worker(db_path=None):
     """
     Compatibility function for applications that call start_worker.
-    Classification is performed when analyze_complaint is called.
+    Classification runs when analyze_complaint is called.
     """
 
     return None
@@ -458,16 +581,29 @@ def start_worker(db_path=None):
 if __name__ == "__main__":
 
     test_complaints = [
+
         "الحمام يحتاج تنظيف",
         "الغرفة تحتاج ترتيب",
+        "فيه حشرات في الغرفة",
+        "فيه ريحة كريهة في الغرفة",
+        "الأرضية متسخة",
+        "غطاء السرير متسخ",
+        "أبغى تغيير غطاء السرير",
         "المكيف لا يعمل",
         "الموقف صغير جدا",
         "الموظف حاول يضربني",
-        "I have issues in my bathroom, it is not clean",
+        "أبغى أغير الغرفة لأنها صغيرة",
+
+        "The bathroom is not clean",
+        "There are insects in my room",
+        "There is a bad smell in my room",
+        "The floor is dirty",
+        "The bed cover is dirty",
+        "I need a clean bed cover",
         "The AC in my room is not working",
         "The parking section is too small for my car",
         "The employee tried to hit me",
-        "I need to change the room because it is too small",
+        "I need to change my room because it is too small",
     ]
 
     for complaint in test_complaints:
