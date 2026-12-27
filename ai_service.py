@@ -408,6 +408,62 @@ def classify_obvious_department(text):
     def has_any(*phrases):
         return any(phrase in t for phrase in phrases)
 
+    # Priority rules for complaints where the problem is the staff/service,
+    # not the physical location mentioned in the sentence.
+
+    # Threats, attempted physical harm, or safety incidents go to Security.
+    if has_any(
+        "the employee tried to hit me", "employee tried to hit me",
+        "staff tried to hit me", "he tried to hit me", "she tried to hit me",
+        " الموظف حاول يضربني", "الموظف حاول يعتدي علي", "موظف حاول يضربني",
+        "هددني الموظف", "الموظف هددني", "اعتدى علي الموظف",
+        "ضربني الموظف", "حاول يضربني", "تعرضت لاعتداء"
+    ):
+        return "Security"
+
+    # Rude or unhelpful staff are Guest Relations, even if the location is
+    # parking, reception, a restaurant, or another department.
+    if has_any(
+        "the guy in the parking is so rude", "the guy in parking is rude",
+        "parking attendant is rude", "valet is rude", "staff is rude",
+        "employee is rude", "the employee was rude", "rude employee",
+        "the parking guy was rude", "parking staff was rude",
+        "الموظف في المواقف وقح", "عامل المواقف وقح", "موظف المواقف سيء",
+        "موظف المواقف ما يحترم", "موظف المواقف قليل ادب",
+        "الموظف قليل ادب", "الموظف وقح", "الموظفه وقحه",
+        "الموظف تعامل معي بشكل سيء", "الموظف اسلوبه سيء",
+        "عامل الفاليت سيء", "الفاليت قليل ادب",
+        "staff treated me badly", "staff ignored me", "bad staff attitude",
+        "poor customer service", "employee was disrespectful"
+    ):
+        return "Guest Relations"
+
+    # A room being too small or a guest asking to change rooms is a
+    # guest-experience/request issue, not Maintenance.
+    if has_any(
+        "i need to change the room it is too small",
+        "i need to change my room because it is too small",
+        "the room is too small", "room is too small", "change my room",
+        "i want a different room", "need another room",
+        "الغرفه صغيره", "الغرفة صغيرة", "الغرفه مره صغيره",
+        "الغرفة مرة صغيرة", "ابغى اغير الغرفه", "ابي اغير الغرفه",
+        "ابغى غرفه اكبر", "ابي غرفه اكبر", "احتاج غرفه اكبر",
+        "ابغى غرفه ثانيه", "ابي غرفه ثانيه", "غيروا لي الغرفه",
+        "i want a bigger room", "please move me to another room"
+    ):
+        return "Guest Relations"
+
+    # A generic bathroom problem has no clear fault type. Do not guess
+    # Maintenance; leave it for the Hugging Face model / review process.
+    if has_any(
+        "i have a problem in my bathroom", "problem in my bathroom",
+        "there is a problem with the bathroom", "bathroom problem",
+        "عندي مشكله في الحمام", "عندي مشكلة بالحمام",
+        "في مشكله في الحمام", "في مشكلة بالحمام", "مشكله بالحمام",
+        "مشكلة في دورة المياه", "عندي مشكله بدوره المياه"
+    ):
+        return None
+
     # Arabic colloquial complaint patterns are checked as complete meanings,
     # not isolated words. This improves dialect coverage while leaving English
     # patterns and the Hugging Face fallback intact.
@@ -574,6 +630,24 @@ def classify_obvious_department(text):
         "needs cleaning", "bathroom needs cleaning", "dirty bathroom",
         "room needs tidying", "room is messy", "dirty sheets",
         "dirty towels", "dusty room", "bed is not made"
+    ):
+        return "Housekeeping"
+
+    # Clear cleanliness and room-care complaints always go to Housekeeping.
+    if has_any(
+        "the bathroom needs cleaning", "bathroom is dirty", "the bathroom is dirty",
+        "the bathroom is not clean", "the toilet is dirty", "dirty bathroom",
+        "the room needs cleaning", "the room is dirty", "the room is not clean",
+        "the room needs tidying", "the room is messy", "dirty towels",
+        "dirty sheets", "the bed is not made", "there is dust in my room",
+        "الحمام يحتاج تنظيف", "الحمامات تحتاج تنظيف", "الحمام مو نظيف",
+        "الحمام غير نظيف", "الحمام وسخ", "الحمام متسخ",
+        "دورة المياه تحتاج تنظيف", "دوره المياه مو نظيفه",
+        "الغرفه تحتاج تنظيف", "الغرفة تحتاج تنظيف", "الغرفه مو نظيفه",
+        "الغرفة غير نظيفة", "الغرفه وسخه", "الغرفة متسخة",
+        "الغرفه تحتاج ترتيب", "الغرفة تحتاج ترتيب", "الغرفه مو مرتبه",
+        "المناشف مو نظيفه", "الفوط متسخه", "الشراشف وسخه",
+        "السرير مو مرتب", "فيه غبار بالغرفه", "الغرفة فيها غبار"
     ):
         return "Housekeeping"
 
