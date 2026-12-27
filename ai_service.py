@@ -398,61 +398,158 @@ def get_classifier():
 # This function performs the complete classification flow:
 # cleaning the input, getting model predictions, and selecting a department.
 def classify_obvious_department(text):
-    """Route unmistakable hotel complaints; use Hugging Face for other cases."""
+    """
+    Precise intent routing for explicit complaints.
+    It checks issue + affected service/item, not isolated words.
+    Unclear or mixed complaints are left to the Hugging Face model.
+    """
     t = normalize_text(text)
 
-    groups = [
-        ("Housekeeping", [
-            "تحتاج تنظيف", "يحتاج تنظيف", "غير نظيف", "مو نظيف", "وسخ", "متسخ",
-            "تنظيف الحمام", "تنظيف حمام", "الحمام يحتاج", "حمام يحتاج تنظيف",
-            "الحمامات تحتاج", "الغرفه تحتاج ترتيب", "الغرفه تحتاج تنظيف",
-            "ترتيب الغرفه", "الغرفه مو مرتبه", "شراشف", "مناشف", "غبار",
-            "housekeeping", "dirty", "not clean", "needs cleaning",
-            "clean the bathroom", "bathroom is dirty", "room needs tidying",
-            "room is messy", "dirty towels", "dirty sheets", "dusty"
-        ]),
-        ("Maintenance", [
-            "خربان", "خربانه", "عطلان", "متعطل", "ما يشتغل", "لا يعمل",
-            "ما يبرد", "المكيف", "تسريب", "تهريب ماء", "سباكه",
-            "لمبه خربانه", "الكهرباء", "قفل خربان", "الدش خربان",
-            "maintenance", "broken", "not working", "doesn't work",
-            "air conditioner", "ac not cooling", "leaking", "water leak",
-            "plumbing", "electrical fault", "faulty shower"
-        ]),
-        ("Guest Relations", [
-            "سوء تعامل", "تعامل الموظف", "وقح", "غير متعاون",
-            "شكوى على موظف", "خدمه سيئه", "معامله سيئه",
-            "guest relations", "rude staff", "poor customer service",
-            "staff behavior", "unfair treatment"
-        ]),
-        ("Reception", [
-            "الاستقبال", "ريسبشن", "تسجيل الدخول", "تسجيل الخروج",
-            "مفتاح الغرفه", "فاتوره", "حساب الغرفه", "reception",
-            "front desk", "check in", "check-out", "room key", "hotel bill"
-        ]),
-        ("Laundry", [
-            "غسيل ملابس", "كي الملابس", "ملابس ضاعت", "المغسله",
-            "laundry", "washing clothes", "ironing clothes", "lost clothes"
-        ]),
-        ("Reservations", [
-            "حجز", "تعديل الحجز", "الغاء الحجز", "تأكيد الحجز",
-            "reservations", "booking", "cancel booking", "booking confirmation"
-        ]),
-        ("Food and Beverage", [
-            "المطعم", "البوفيه", "الفطور", "الاكل", "الطعام", "وجبه",
-            "سيء الطعم", "food and beverage", "restaurant", "buffet",
-            "breakfast", "food", "meal", "cold food"
-        ]),
-        ("Room Service", [
-            "روم سيرفس", "room service", "طلب الى الغرفه", "توصيل للغرفه",
-            "ابغى مناشف", "ارسلوا مناشف", "مخده اضافيه", "بطانيه اضافيه",
-            "extra towels", "extra pillow", "deliver to my room"
-        ]),
-    ]
+    def has_any(*phrases):
+        return any(phrase in t for phrase in phrases)
 
-    for department, phrases in groups:
-        if any(phrase in t for phrase in phrases):
-            return department
+    # Guest Relations: complaints about staff attitude, respect or service conduct.
+    if has_any(
+        "سوء تعامل", "تعامل سيء", "اسلوب الموظف", "اسلوب موظف",
+        "الموظف وقح", "موظف وقح", "مو محترم", "غير محترم",
+        "غير متعاون", "تجاهلني", "تجاهلونا", "ما احترمني",
+        "ما احترمنا", "خدمه سيئه", "معامله سيئه", "ابغى المدير",
+        "ابي اكلم المدير", "شكوى على موظف", "rude staff",
+        "staff was rude", "poor customer service", "staff ignored me",
+        "bad staff attitude", "speak to the manager"
+    ):
+        return "Guest Relations"
+
+    # Housekeeping: cleanliness, tidiness and linen condition.
+    if has_any(
+        "تحتاج تنظيف", "يحتاج تنظيف", "احتاج تنظيف", "غير نظيف",
+        "مو نظيف", "مش نظيف", "وسخ", "متسخ", "متسخه",
+        "الحمام يحتاج تنظيف", "حمام يحتاج تنظيف", "تنظيف الحمام",
+        "الحمام مو نظيف", "الحمام وسخ", "الحمام متسخ",
+        "الغرفه تحتاج ترتيب", "الغرفه مو مرتبه", "الغرفه غير مرتبه",
+        "الغرفه تحتاج تنظيف", "السرير مو مرتب", "السرير يحتاج ترتيب",
+        "شراشف وسخه", "مناشف وسخه", "مناشف متسخه", "غبار بالغرفه",
+        "ارضيه وسخه", "مرايه وسخه", "dirty", "not clean",
+        "needs cleaning", "bathroom needs cleaning", "dirty bathroom",
+        "room needs tidying", "room is messy", "dirty sheets",
+        "dirty towels", "dusty room", "bed is not made"
+    ):
+        return "Housekeeping"
+
+    # Maintenance: only route when a fault, damage, leak or malfunction is stated.
+    if has_any(
+        "خربان", "خربانه", "عطلان", "متعطل", "ما يشتغل", "ما تشتغل",
+        "لا يعمل", "لا تعمل", "ما يبرد", "ما يسخن", "ما فيه تبريد",
+        "التبريد ضعيف", "تسريب ماء", "تهريب ماء", "الماء يتسرب",
+        "السيفون خربان", "السيفون ما يشتغل", "البلاعه مسدوده",
+        "حنفيه خربانه", "الدش خربان", "قفل خربان", "لمبه ما تشتغل",
+        "الكهرباء مقطوعه", "فيش خربان", "مصعد عطلان", "ثلاجه خربانه",
+        "تلفزيون ما يشتغل", "broken", "not working", "doesn't work",
+        "won't turn on", "not cooling", "air conditioner is broken",
+        "water is leaking", "leak in", "broken toilet", "blocked drain",
+        "faulty shower", "light does not work", "elevator is broken",
+        "fridge is broken", "tv is not working", "repair needed"
+    ):
+        return "Maintenance"
+
+    # Room Service: a guest order/request that should be delivered to the room.
+    if has_any(
+        "طلب روم سيرفس", "طلب room service", "طلب للغرفه",
+        "توصيل للغرفه", "ارسلوا للغرفه", "ابغى مناشف للغرفه",
+        "ابغى ماء للغرفه", "ابغى مخده", "ابغى بطانيه",
+        "طلبت مناشف", "طلبت ماء", "طلبت مخده", "طلبت بطانيه",
+        "الطلب ما وصل", "الطلب لم يصل", "تأخر الطلب",
+        "room service", "deliver to my room", "room delivery",
+        "ordered towels", "ordered water", "extra pillow",
+        "extra blanket", "my order has not arrived", "room order is late"
+    ):
+        return "Room Service"
+
+    # Laundry: guest clothing washing/ironing or lost/delayed laundry.
+    if has_any(
+        "غسيل ملابس", "كي الملابس", "غسيل وكوي", "ملابسي ضاعت",
+        "ملابس ضاعت", "ملابس ما رجعت", "تأخر الغسيل",
+        "المغسله تاخرت", "laundry", "washing my clothes",
+        "ironing clothes", "lost laundry", "clothes not returned",
+        "laundry is delayed", "dry cleaning"
+    ):
+        return "Laundry"
+
+    # Reservations: booking changes, cancellations and booking records.
+    if has_any(
+        "تعديل الحجز", "الغاء الحجز", "تأكيد الحجز", "حجز غير موجود",
+        "حجز مكرر", "الحجز مو موجود", "الحجز غير مؤكد",
+        "تغيير تاريخ الحجز", "مشكلتي بالحجز", "booking confirmation",
+        "change my booking", "cancel my booking", "booking not found",
+        "duplicate booking", "reservation date", "booking issue"
+    ):
+        return "Reservations"
+
+    # Reception: front desk processes, keys, check-in/out and billing.
+    if has_any(
+        "موظف الاستقبال", "الاستقبال ما", "مشكله بالاستقبال",
+        "تسجيل الدخول", "تسجيل الخروج", "تاخر تسجيل الدخول",
+        "مفتاح الغرفه ما", "كرت الغرفه ما", "بطاقه الغرفه ما",
+        "فاتوره غلط", "الفاتوره", "حساب الغرفه", "الدفع عند الاستقبال",
+        "check in", "check-in", "check out", "check-out",
+        "front desk", "reception desk", "room key", "key card",
+        "hotel bill", "billing issue", "guest registration"
+    ):
+        return "Reception"
+
+    # Parking: parking availability, access, valet and vehicle handling.
+    if has_any(
+        "ما فيه موقف", "مافي موقف", "ما حصلت موقف", "المواقف ممتلئه",
+        "موقف سياره", "مواقف السيارات", "مواقف الفندق",
+        "الفاليت", "صف السياره", "السياره بالمواقف",
+        "no parking", "parking space", "parking is full",
+        "car park", "valet parking", "parking access"
+    ):
+        return "Parking"
+
+    # Food and Beverage: restaurant/buffet food or dining service issues.
+    if has_any(
+        "اكل المطعم", "طعام المطعم", "وجبه المطعم", "البوفيه",
+        "الفطور", "الغداء", "العشاء", "الاكل بارد", "الطعام بارد",
+        "الاكل سيء", "الطعام سيء", "طعم الاكل", "اكل غير طازج",
+        "طلب المطعم", "المطعم متسخ", "المطعم غير نظيف",
+        "restaurant food", "food is cold", "food tastes bad",
+        "bad food", "buffet", "breakfast", "lunch", "dinner",
+        "food quality", "restaurant is dirty", "stale food"
+    ):
+        return "Food and Beverage"
+
+    # Telephone and Central: room phone, operator or wake-up-call issues.
+    if has_any(
+        "هاتف الغرفه ما", "تلفون الغرفه ما", "الهاتف ما يشتغل",
+        "التلفون ما يشتغل", "ما اقدر اتصل من الغرفه",
+        "مكالمة ايقاظ", "طلب ايقاظ", "الاوبريتر ما رد",
+        "room phone is not working", "hotel operator", "wake up call",
+        "cannot call from my room", "telephone is not working"
+    ):
+        return "Telephone and Central"
+
+    # IT: internet/Wi-Fi or hotel computer and software systems.
+    if has_any(
+        "الواي فاي ما", "الواي فاي ضعيف", "ما فيه انترنت",
+        "النت ضعيف", "الانترنت ما يشتغل", "شبكه الفندق",
+        "النظام معلق", "تطبيق الفندق ما", "wifi not working",
+        "wi fi is slow", "no internet", "internet is down",
+        "hotel system is down", "software issue", "hotel app error"
+    ):
+        return "Information Technology"
+
+    # Bell Desk: luggage transport, storage or bell staff.
+    if has_any(
+        "الشنط ما وصلت", "توصيل الشنط", "حمل الشنط", "تخزين الشنط",
+        "الحقائب ما وصلت", "عفشي ما وصل", "عامل الحقائب",
+        "luggage not delivered", "baggage storage", "carry my bags",
+        "bellboy", "luggage assistance"
+    ):
+        return "Bell Desk"
+
+    # If the complaint is vague, mixed, or only mentions an item without a problem,
+    # do not guess. Let the pretrained model evaluate the full meaning.
     return None
 
 
