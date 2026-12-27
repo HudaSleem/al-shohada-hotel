@@ -7,19 +7,17 @@ from transformers import pipeline
 
 
 # =========================================================
-# Al Shohada Hotel - AI Complaint Classification
-# Hugging Face Multilingual Zero-Shot Classification
-# No keyword-based rules
+# Al Shohada Hotel - Improved AI Complaint Classification
+# Hugging Face Zero-Shot + Two-Stage Classification
 # =========================================================
 
 MODEL_NAME = "Horizon-Labs/multilingualzeroshot-small"
 
 NEEDS_REVIEW = "Needs Review"
 
-# Initial thresholds. They should be calibrated using real
-# corrected hotel complaints, not treated as probabilities.
 MIN_CONFIDENCE = 0.30
 MIN_SCORE_GAP = 0.05
+SECOND_STAGE_GAP = 0.15
 
 
 # =========================================================
@@ -46,134 +44,108 @@ DEPARTMENTS = [
 
 
 # =========================================================
-# Detailed Department Descriptions
-# The model compares the meaning of the complaint
-# against these descriptions.
+# Department Descriptions
 # =========================================================
 
 DEPARTMENT_DESCRIPTIONS = {
     "Maintenance": (
-        "Maintenance and engineering department. "
-        "Physical faults, damaged or broken equipment, "
-        "air conditioning not cooling, AC leaking, electrical "
-        "problems, plumbing faults, broken shower, water leaks, "
-        "refrigerator not working, lights not working, "
-        "technical repairs, room equipment malfunction. "
-        "This department repairs things that are broken or faulty."
+        "Maintenance and engineering. Repairing broken or faulty "
+        "equipment in guest rooms. Air conditioner not cooling, "
+        "AC leaking, broken shower, plumbing problems, water leaks, "
+        "electrical faults, broken lights, refrigerator malfunction, "
+        "damaged furniture, technical faults, and equipment repairs."
     ),
 
     "Housekeeping": (
-        "Hotel housekeeping and guest room cleaning department. "
-        "Dirty or unclean guest rooms, dirty bathrooms, dirty toilets, "
-        "dirty beds, changing bed sheets, replacing used towels, "
-        "providing clean towels, room cleaning, dust, insects or bugs "
-        "inside a guest room, missing room amenities, replenishing "
-        "water or toiletries, cleaning requests, and room cleanliness. "
-        "This department cleans rooms and replenishes guest room supplies. "
-        "It does not repair broken equipment."
+        "Housekeeping and guest room cleaning. Dirty room, dirty bathroom, "
+        "unclean toilet, dirty bed, changing bed sheets, clean towels, "
+        "missing towels, room cleaning, dust, insects in the room, "
+        "replacing used toiletries, replenishing bottled water, "
+        "missing room amenities, and guest room cleanliness."
     ),
 
     "Reception": (
-        "Front desk and reception department. "
-        "Problems with receptionists or front desk staff, "
-        "rude or unhelpful receptionist, check-in, check-out, "
-        "waiting at the front desk, reception service, "
-        "guest registration, room key cards, and front desk procedures. "
-        "This department handles front desk service and guest arrival "
-        "or departure."
+        "Front desk and reception. Check in, check out, room registration, "
+        "room key cards, waiting at reception, receptionist behavior, "
+        "rude receptionist, front desk service, guest arrival and departure."
     ),
 
     "Parking": (
-        "Hotel parking department. "
-        "Parking availability, parking spaces, car parking access, "
-        "valet parking, parking attendants, vehicle retrieval, "
-        "parking area problems, and difficulties parking a guest car."
+        "Hotel parking and valet. Parking availability, parking spaces, "
+        "car access, valet service, parking attendants, vehicle retrieval, "
+        "and parking area problems."
     ),
 
     "Food and Beverage": (
-        "Hotel restaurant, buffet, breakfast, dining and food department. "
-        "Food quality, cold or spoiled food, bad taste, breakfast problems, "
-        "restaurant service, buffet service, dining area, food variety, "
-        "restaurant staff, and food or drink quality."
+        "Hotel restaurant and food service. Restaurant, buffet, breakfast, "
+        "food quality, cold food, spoiled food, bad taste, food variety, "
+        "restaurant staff, dining experience, and restaurant service."
     ),
 
     "Room Service": (
-        "In-room dining and guest-request delivery service. "
-        "Ordering food or drinks to the room, room service orders, "
-        "food delivery to the guest room, delayed or missing room service "
-        "orders, and problems with in-room dining delivery. "
-        "Do not classify requests for towels, room cleaning, or room water "
-        "replenishment as room service."
+        "In-room dining service. Ordering meals, food or drinks delivered "
+        "to the guest room, delayed food orders, missing meal orders, "
+        "and problems with restaurant food delivery to the room. "
+        "Not room cleaning, towels, or replenishing room supplies."
     ),
 
     "Telephone and Central": (
-        "Hotel telephone and central operator department. "
-        "Room telephone not working, phone line problems, "
-        "difficulty calling the hotel operator, telephone connection, "
-        "and problems with hotel internal phone communication."
+        "Hotel telephone and central operator. Room phone not working, "
+        "telephone line problems, calling the hotel operator, "
+        "internal phone communication, and telephone connection issues."
     ),
 
     "Bell Desk": (
-        "Bell desk and luggage assistance department. "
-        "Luggage handling, baggage delivery to the room, "
-        "help carrying bags, luggage storage, bell staff service, "
-        "and delayed or missing luggage assistance."
+        "Bell desk and luggage assistance. Carrying bags, luggage delivery, "
+        "baggage handling, luggage storage, bell staff, and delayed luggage."
     ),
 
     "Laundry": (
-        "Hotel laundry and guest clothing washing department. "
-        "Guest clothes washing, ironing, laundry pickup, "
-        "laundry delivery, lost or damaged laundry, delayed laundry, "
-        "and problems with laundry service."
+        "Laundry service for guest clothing. Washing clothes, ironing, "
+        "laundry pickup, laundry delivery, lost clothes, damaged laundry, "
+        "and delayed laundry service."
     ),
 
     "Information Technology": (
-        "Hotel IT and technology support department. "
-        "Wi-Fi or internet connection problems, weak internet, "
-        "guest network access, technical computer systems, "
-        "digital services, and technology-related faults "
-        "that are not physical room maintenance problems."
+        "Hotel IT and technology support. Wi-Fi not working, weak internet, "
+        "internet connection problems, guest network access, computer "
+        "systems, and digital technology issues."
     ),
 
     "Guest Relations": (
-        "Guest relations, guest satisfaction, and service recovery. "
-        "General dissatisfaction with hotel service, serious service "
-        "complaints, requests to speak to management, staff behavior "
-        "outside the specific front desk, restaurant, or service department, "
-        "complaint follow-up, and resolving guest dissatisfaction."
+        "Guest relations and service recovery. General dissatisfaction, "
+        "serious complaints, request to speak to management, "
+        "complaint follow-up, resolving guest dissatisfaction, "
+        "and general hotel service complaints."
     ),
 
     "Reservations": (
-        "Hotel reservations and booking department. "
-        "Making or changing reservations, booking dates, "
-        "cancellation, booking confirmation, reservation details, "
-        "availability before arrival, and errors in booking information."
+        "Hotel booking and reservations. Making a reservation, changing "
+        "booking dates, cancellations, booking confirmation, "
+        "reservation availability, and booking information errors."
     ),
 
     "Security": (
-        "Hotel security and safety department. "
-        "Safety concerns, suspicious activity, theft, lost valuables "
-        "requiring security assistance, unsafe situations, "
-        "security staff, and guest or hotel safety incidents."
+        "Hotel security and safety. Theft, suspicious activity, "
+        "lost valuables requiring security, unsafe situations, "
+        "security staff, and guest safety incidents."
     ),
 
     "Public Areas": (
-        "Cleaning and maintenance of shared hotel spaces outside guest rooms. "
-        "Dirty lobby, dirty public toilets, elevators, corridors, "
-        "shared lounges, public area cleanliness, and problems "
-        "in common spaces used by hotel guests."
+        "Cleaning of shared hotel areas outside guest rooms. "
+        "Dirty lobby, public toilets, elevators, corridors, "
+        "shared lounges, and common area cleanliness."
     ),
 
     "Other Services": (
-        "Hotel services and guest requests that do not clearly belong "
-        "to any of the listed departments. Use only when the complaint "
-        "cannot reasonably be assigned to a specific hotel department."
+        "Other hotel services and guest requests that do not clearly "
+        "belong to any specific listed department."
     ),
 }
 
 
 # =========================================================
-# Text Cleaning
+# Text Normalization
 # =========================================================
 
 def normalize_text(text):
@@ -181,9 +153,7 @@ def normalize_text(text):
         return ""
 
     text = str(text).strip().lower()
-
     text = unicodedata.normalize("NFKC", text)
-
     text = re.sub(r"\s+", " ", text)
 
     return text.strip()
@@ -199,6 +169,7 @@ def clean_complaint(text):
 
 @lru_cache(maxsize=1)
 def get_classifier():
+
     device = 0 if torch.cuda.is_available() else -1
 
     return pipeline(
@@ -209,10 +180,11 @@ def get_classifier():
 
 
 # =========================================================
-# AI Classification
+# Stage 1 - Classify Across All Departments
 # =========================================================
 
 def get_department_scores(complaint, language=None):
+
     text = clean_complaint(complaint)
 
     if not text:
@@ -240,9 +212,11 @@ def get_department_scores(complaint, language=None):
         result["labels"],
         result["scores"]
     ):
+
         for department, department_description in (
             DEPARTMENT_DESCRIPTIONS.items()
         ):
+
             if description == department_description:
                 scores[department] = float(score)
                 break
@@ -251,11 +225,67 @@ def get_department_scores(complaint, language=None):
 
 
 # =========================================================
-# Get Best Department
+# Stage 2 - Compare the Most Confusing Departments
+# =========================================================
+
+def second_stage_classification(
+    complaint,
+    first_department,
+    second_department
+):
+
+    classifier = get_classifier()
+
+    text = clean_complaint(complaint)
+
+    descriptions = [
+        DEPARTMENT_DESCRIPTIONS[first_department],
+        DEPARTMENT_DESCRIPTIONS[second_department],
+    ]
+
+    result = classifier(
+        text,
+        candidate_labels=descriptions,
+        multi_label=False,
+        hypothesis_template=(
+            "This hotel complaint is mainly about {}."
+        ),
+    )
+
+    label_to_department = {
+        DEPARTMENT_DESCRIPTIONS[first_department]:
+            first_department,
+
+        DEPARTMENT_DESCRIPTIONS[second_department]:
+            second_department,
+    }
+
+    scores = {}
+
+    for description, score in zip(
+        result["labels"],
+        result["scores"]
+    ):
+
+        department = label_to_department.get(description)
+
+        if department:
+            scores[department] = float(score)
+
+    if not scores:
+        return NEEDS_REVIEW
+
+    return max(scores, key=scores.get)
+
+
+# =========================================================
+# Improved Department Classification
 # =========================================================
 
 def classify_department(complaint, language=None):
+
     try:
+
         scores = get_department_scores(
             complaint,
             language
@@ -270,9 +300,41 @@ def classify_department(complaint, language=None):
             reverse=True
         )
 
-        return ranked[0][0]
+        best_department = ranked[0][0]
+        best_score = ranked[0][1]
+
+        second_department = (
+            ranked[1][0]
+            if len(ranked) > 1
+            else None
+        )
+
+        second_score = (
+            ranked[1][1]
+            if len(ranked) > 1
+            else 0.0
+        )
+
+        score_gap = best_score - second_score
+
+        # Recheck confusing department pairs
+        if (
+            second_department
+            and score_gap < SECOND_STAGE_GAP
+        ):
+
+            final_department = second_stage_classification(
+                complaint,
+                best_department,
+                second_department
+            )
+
+            return final_department
+
+        return best_department
 
     except Exception:
+
         return NEEDS_REVIEW
 
 
@@ -281,13 +343,16 @@ def classify_department(complaint, language=None):
 # =========================================================
 
 def analyze_complaint(complaint, language=None):
+
     try:
+
         scores = get_department_scores(
             complaint,
             language
         )
 
         if not scores:
+
             return {
                 "department": NEEDS_REVIEW,
                 "confidence": 0.0,
@@ -305,6 +370,12 @@ def analyze_complaint(complaint, language=None):
         best_department = ranked[0][0]
         best_score = ranked[0][1]
 
+        second_department = (
+            ranked[1][0]
+            if len(ranked) > 1
+            else None
+        )
+
         second_score = (
             ranked[1][1]
             if len(ranked) > 1
@@ -313,16 +384,27 @@ def analyze_complaint(complaint, language=None):
 
         score_gap = best_score - second_score
 
+        final_department = best_department
+
+        # Second-stage reclassification
+        if (
+            second_department
+            and score_gap < SECOND_STAGE_GAP
+        ):
+
+            final_department = second_stage_classification(
+                complaint,
+                best_department,
+                second_department
+            )
+
         needs_review = (
             best_score < MIN_CONFIDENCE
             or score_gap < MIN_SCORE_GAP
         )
 
-        final_department = (
-            NEEDS_REVIEW
-            if needs_review
-            else best_department
-        )
+        if needs_review:
+            final_department = NEEDS_REVIEW
 
         top_predictions = [
             {
@@ -341,6 +423,7 @@ def analyze_complaint(complaint, language=None):
         }
 
     except Exception as error:
+
         return {
             "department": NEEDS_REVIEW,
             "confidence": 0.0,
