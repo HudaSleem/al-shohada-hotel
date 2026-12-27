@@ -1,26 +1,19 @@
 import re
 import unicodedata
-import logging
-import threading
-
-import torch
-from gliclass import GLiClassModel, ZeroShotClassificationPipeline
-from transformers import AutoTokenizer
+from functools import lru_cache
+from transformers import pipeline
 
 # =========================================================
-# Al Shohada Hotel Complaint Classification
-# Arabic + English | GLiClass Multilingual AI
+# Al Shohada Hotel - AI Complaint Classification
+# Hugging Face Multilingual Zero-Shot Model
+# Supports Arabic and English complaints
 # =========================================================
 
-MODEL_NAME = "knowledgator/gliclass-multilang-mini"
+MODEL_NAME = "Horizon-Labs/multilingual-zeroshot-base"
 
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
-
-DEVICE = "cuda:0" if torch.cuda.is_available() else "cpu"
+NEEDS_REVIEW = "Needs Review"
 
 DEPARTMENTS = [
-    "Housekeeping",
     "Maintenance",
     "Reception",
     "Parking",
@@ -31,379 +24,431 @@ DEPARTMENTS = [
     "Laundry",
     "Information Technology",
     "Guest Relations",
-    "Reservations",
-    "Security",
-    "Public Areas",
-    "Other Services",
+    "Reservations"
 ]
 
-NEEDS_REVIEW = "Needs Review"
+# Clear descriptions to help the AI distinguish hotel departments.
 
-# =========================================================
-# Department descriptions
-# =========================================================
-
-DEPARTMENT_DESCRIPTIONS = {
-    "Housekeeping": (
-        "Housekeeping: room cleaning, bathroom cleaning, "
-        "dirty rooms, untidy rooms, bedsheets, towels, "
-        "room hygiene, room amenities, insects in rooms. "
-        "التدبير المنزلي: تنظيف الحمامات والغرف، ترتيب الغرفة، "
-        "الشراشف والمناشف، النظافة، مستلزمات الغرفة، الحشرات."
-    ),
-
+DEPARTMENT_LABELS = {
     "Maintenance": (
-        "Maintenance: broken equipment, air conditioning, "
-        "AC not cooling, hot room due to AC failure, water leaks, "
-        "plumbing, electrical faults, broken shower or furniture. "
-        "الصيانة: أعطال المكيف، المكيف لا يبرد، تسرب المياه، "
-        "السباكة، الكهرباء، الدش أو الأثاث المكسور."
+        "repairing broken hotel room equipment, "
+        "air conditioning not cooling, electrical faults, "
+        "broken lights, plumbing problems, leaking water, "
+        "broken toilets, damaged doors and bathroom repairs"
     ),
 
     "Reception": (
-        "Reception: front desk, check in, check out, "
-        "room assignment, reception staff behavior, "
-        "rude receptionist, registration problems. "
-        "الاستقبال: تسجيل الدخول والخروج، موظف الاستقبال، "
-        "سوء التعامل، تخصيص الغرف، مشاكل التسجيل."
+        "hotel reception and front desk services, "
+        "check in, check out, room keys, guest registration, "
+        "payment problems, hotel bills and reception procedures"
     ),
 
     "Parking": (
-        "Parking: parking spaces, car parking, valet service. "
-        "المواقف: مواقف السيارات، صف السيارات، مشاكل المواقف."
+        "hotel parking services, unavailable parking spaces, "
+        "parking access, vehicle entry, valet parking "
+        "and problems finding a parking space"
     ),
 
     "Food and Beverage": (
-        "Food and Beverage: restaurant service, restaurant food, "
-        "food quality, dining, restaurant cleanliness. "
-        "الأغذية والمشروبات: المطعم، جودة الطعام، "
-        "نظافة المطعم، خدمة تناول الطعام."
+        "food quality and dining in the hotel restaurant, "
+        "buffet, breakfast, lunch, dinner, spoiled food, "
+        "cold food, restaurant cleanliness, food taste "
+        "and restaurant staff service"
     ),
 
     "Room Service": (
-        "Room Service: food or drink delivery to guest room, "
-        "late room food orders, missing or incorrect room orders. "
-        "خدمة الغرف: طلب الطعام للغرفة، تأخر الطلب، "
-        "الطلب الناقص أو الخطأ داخل الغرفة."
+        "delivering food orders to the guest room, "
+        "room service requests, missing towels, pillows, "
+        "blankets, bottled water, room amenities, "
+        "room cleaning requests and missing room supplies"
     ),
 
     "Telephone and Central": (
-        "Telephone and Central: room phone, hotel telephone, "
-        "operator, telephone connection problems. "
-        "الهاتف والسنترال: هاتف الغرفة، الاتصالات، موظف السنترال."
+        "hotel room telephone not working, "
+        "operator services, central telephone calls, "
+        "unanswered calls, wake up calls "
+        "and telephone communication problems"
     ),
 
     "Bell Desk": (
-        "Bell Desk: luggage, baggage, suitcases, porter, "
-        "luggage transportation and assistance. "
-        "حمل الأمتعة: الحقائب، نقل الشنط، خدمة عامل الأمتعة."
+        "hotel luggage and baggage handling, "
+        "suitcases not delivered to the room, "
+        "luggage storage, luggage collection, "
+        "bellboy assistance and baggage transportation"
     ),
 
     "Laundry": (
-        "Laundry: guest clothes washing, ironing, dry cleaning, "
-        "delayed or missing laundry. "
-        "المغسلة: غسل الملابس، الكي، التنظيف الجاف، "
-        "تأخر الملابس أو فقدانها."
+        "washing and ironing guest clothes, "
+        "laundry collection and delivery, "
+        "lost clothes, damaged garments, "
+        "clothes not returned and laundry service delays"
     ),
 
     "Information Technology": (
-        "Information Technology: WiFi, internet, computer systems, "
-        "TV signal, network and technical problems. "
-        "تقنية المعلومات: الواي فاي، الإنترنت، التلفزيون، "
-        "مشاكل الأنظمة والشبكة."
+        "hotel internet and WiFi connection problems, "
+        "computer systems, technical software errors, "
+        "printers, hotel digital systems "
+        "and network connectivity problems"
     ),
 
     "Guest Relations": (
-        "Guest Relations: guest satisfaction, general complaints, "
-        "customer care, guest communication and follow-up. "
-        "علاقات النزلاء: رضا النزيل، الشكاوى العامة، "
-        "التواصل مع النزلاء ومتابعة الملاحظات."
+        "complaints about hotel employee behavior, "
+        "rude staff, poor customer service, "
+        "guest dissatisfaction, unfair treatment, "
+        "requests to speak to management, "
+        "compensation requests and general guest experience"
     ),
 
     "Reservations": (
-        "Reservations: room booking, reservation confirmation, "
-        "booking changes, cancellation and booking errors. "
-        "الحجوزات: حجز الغرف، تأكيد الحجز، تعديل الحجز، الإلغاء."
-    ),
-
-    "Security": (
-        "Security: safety, security incidents, suspicious activity, "
-        "threats and guest safety. "
-        "الأمن: السلامة، الحوادث الأمنية، التصرفات المشبوهة."
-    ),
-
-    "Public Areas": (
-        "Public Areas: lobby, corridors, elevators, shared spaces, "
-        "public toilets and cleanliness outside guest rooms. "
-        "المناطق العامة: اللوبي، الممرات، المصاعد، "
-        "دورات المياه العامة والأماكن المشتركة."
-    ),
-
-    "Other Services": (
-        "Other Services: hotel complaint that does not belong "
-        "to any of the defined hotel departments. "
-        "الخدمات الأخرى: شكوى لا تتبع أي قسم محدد."
-    ),
+        "hotel room booking and reservations, "
+        "booking confirmation, reservation cancellation, "
+        "changing booking dates, room availability, "
+        "booking errors and reservation modifications"
+    )
 }
 
-# =========================================================
-# Arabic and English examples for in-context AI learning
-# =========================================================
+UNCLEAR_LABEL = (
+    "an unclear complaint without enough information "
+    "to identify a specific hotel department or service"
+)
 
-EXAMPLES = [
-    # Housekeeping
-    {"text": "الحمامات تحتاج تنظيف", "labels": ["Housekeeping"]},
-    {"text": "الحمام مو نظيف", "labels": ["Housekeeping"]},
-    {"text": "الغرفة تحتاج ترتيب", "labels": ["Housekeeping"]},
-    {"text": "أبغى تغيير الشراشف والمناشف", "labels": ["Housekeeping"]},
-    {"text": "فيه حشرات داخل الغرفة", "labels": ["Housekeeping"]},
-    {"text": "The bathroom needs cleaning", "labels": ["Housekeeping"]},
-    {"text": "The room needs tidying up", "labels": ["Housekeeping"]},
-    {"text": "The towels and bedsheets are dirty", "labels": ["Housekeeping"]},
-    {"text": "My room is not clean", "labels": ["Housekeeping"]},
-
-    # Maintenance
-    {"text": "المكيف ما يبرد", "labels": ["Maintenance"]},
-    {"text": "الغرفة حارة والمكيف خربان", "labels": ["Maintenance"]},
-    {"text": "الدش مكسور", "labels": ["Maintenance"]},
-    {"text": "فيه تسريب مياه من السقف", "labels": ["Maintenance"]},
-    {"text": "The air conditioner is not working", "labels": ["Maintenance"]},
-    {"text": "The shower is broken", "labels": ["Maintenance"]},
-    {"text": "Water is leaking from the ceiling", "labels": ["Maintenance"]},
-
-    # Reception
-    {"text": "موظف الاستقبال كان سيئ التعامل", "labels": ["Reception"]},
-    {"text": "تأخر تسجيل الدخول", "labels": ["Reception"]},
-    {"text": "The receptionist was rude", "labels": ["Reception"]},
-    {"text": "I have a problem checking in", "labels": ["Reception"]},
-
-    # Parking
-    {"text": "ما حصلت موقف للسيارة", "labels": ["Parking"]},
-    {"text": "There is no parking space available", "labels": ["Parking"]},
-
-    # Food and Beverage
-    {"text": "الأكل في المطعم بارد", "labels": ["Food and Beverage"]},
-    {"text": "المطعم غير نظيف", "labels": ["Food and Beverage"]},
-    {"text": "The restaurant food was cold", "labels": ["Food and Beverage"]},
-    {"text": "The restaurant is dirty", "labels": ["Food and Beverage"]},
-
-    # Room Service
-    {"text": "طلب الأكل للغرفة تأخر", "labels": ["Room Service"]},
-    {"text": "طلب خدمة الغرف ما وصل", "labels": ["Room Service"]},
-    {"text": "My room service order is late", "labels": ["Room Service"]},
-    {"text": "The food I ordered to my room never arrived", "labels": ["Room Service"]},
-
-    # Telephone and Central
-    {"text": "هاتف الغرفة لا يعمل", "labels": ["Telephone and Central"]},
-    {"text": "The room phone is not working", "labels": ["Telephone and Central"]},
-
-    # Bell Desk
-    {"text": "أحتاج مساعدة في حمل الشنط", "labels": ["Bell Desk"]},
-    {"text": "I need help with my luggage", "labels": ["Bell Desk"]},
-
-    # Laundry
-    {"text": "ملابسي تأخرت من المغسلة", "labels": ["Laundry"]},
-    {"text": "My laundry has not been returned", "labels": ["Laundry"]},
-
-    # IT
-    {"text": "الواي فاي لا يعمل", "labels": ["Information Technology"]},
-    {"text": "The hotel internet is not working", "labels": ["Information Technology"]},
-
-    # Guest Relations
-    {"text": "أبغى أقدم شكوى عامة عن الفندق", "labels": ["Guest Relations"]},
-    {"text": "I want to report a general problem with my stay", "labels": ["Guest Relations"]},
-
-    # Reservations
-    {"text": "أبغى أعدل تاريخ الحجز", "labels": ["Reservations"]},
-    {"text": "I need to change my room reservation", "labels": ["Reservations"]},
-
-    # Security
-    {"text": "أشعر أن هناك مشكلة أمنية", "labels": ["Security"]},
-    {"text": "I have a safety concern", "labels": ["Security"]},
-
-    # Public Areas
-    {"text": "الممرات في الفندق غير نظيفة", "labels": ["Public Areas"]},
-    {"text": "The hotel lobby is dirty", "labels": ["Public Areas"]},
-
-    # Other Services
-    {"text": "عندي طلب لا يخص أي قسم من الأقسام", "labels": ["Other Services"]},
-    {"text": "I have a hotel request that does not fit other departments", "labels": ["Other Services"]},
-]
-
-# =========================================================
-# Model loading
-# =========================================================
-
-_model = None
-_tokenizer = None
-_classifier = None
-_model_lock = threading.Lock()
-
-
-def load_model():
-    global _model, _tokenizer, _classifier
-
-    if _classifier is not None:
-        return _classifier
-
-    with _model_lock:
-        if _classifier is not None:
-            return _classifier
-
-        logger.info("Loading GLiClass multilingual AI model")
-
-        _model = GLiClassModel.from_pretrained(MODEL_NAME)
-        _tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
-
-        _classifier = ZeroShotClassificationPipeline(
-            _model,
-            _tokenizer,
-            classification_type="single-label",
-            device=DEVICE,
-        )
-
-        logger.info("AI model loaded successfully")
-
-    return _classifier
+MODEL_LABELS = list(DEPARTMENT_LABELS.values()) + [UNCLEAR_LABEL]
 
 
 # =========================================================
-# Text processing
+# Arabic and English Text Normalization
 # =========================================================
 
-def normalize_text(text):
-    if text is None:
+def normalize_text(value):
+
+    if value is None:
         return ""
 
-    text = str(text)
-    text = unicodedata.normalize("NFKC", text)
+    text = unicodedata.normalize(
+        "NFKC",
+        str(value)
+    ).lower().strip()
 
-    text = re.sub(r"[إأآا]", "ا", text)
-    text = re.sub(r"ى", "ي", text)
-    text = re.sub(r"ؤ", "و", text)
-    text = re.sub(r"ئ", "ي", text)
+    # Remove Arabic diacritics.
+    text = re.sub(
+        r"[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]",
+        "",
+        text
+    )
 
-    text = re.sub(r"[\u064B-\u065F\u0670]", "", text)
-    text = re.sub(r"(.)\1{3,}", r"\1\1", text)
-    text = re.sub(r"\s+", " ", text)
+    text = text.replace("ـ", "")
 
-    return text.strip()
+    # Normalize Arabic letters.
+    replacements = {
+        "أ": "ا",
+        "إ": "ا",
+        "آ": "ا",
+        "ٱ": "ا",
+        "ى": "ي",
+        "ؤ": "و",
+        "ئ": "ي",
+        "ة": "ه",
+        "ک": "ك",
+        "ی": "ي"
+    }
+
+    for old, new in replacements.items():
+        text = text.replace(old, new)
+
+    # Convert Arabic and Persian digits into English digits.
+    text = text.translate(
+        str.maketrans(
+            "٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹",
+            "01234567890123456789"
+        )
+    )
+
+    # Remove repeated characters and extra symbols.
+    text = re.sub(r"(.)\1{2,}", r"\1\1", text)
+    text = re.sub(r"[^\w\s]", " ", text)
+    text = re.sub(r"\s+", " ", text).strip()
+
+    # Normalize common Arabic hotel expressions.
+    arabic_replacements = {
+        "ابغا": "ابغى",
+        "ابي": "ابغى",
+        "ابيك": "ابغى",
+        "عايز": "ابغى",
+        "مويا": "موية",
+        "مويه": "موية",
+        "مياة": "مياه",
+        "وايفاي": "واي فاي",
+        "وي فاي": "واي فاي",
+        "اسانسير": "مصعد",
+        "اوتيل": "فندق",
+        "تواليت": "مرحاض",
+        "المرحاض": "مرحاض",
+        "مراحيض": "مرحاض",
+        "الحمامات": "حمام",
+        "حمامات": "حمام",
+        "ملايات": "شراشف",
+        "الملايات": "شراشف",
+        "ملاءات": "شراشف",
+        "فوط": "مناشف",
+        "فوطه": "منشفه",
+        "مخدات": "مخده",
+        "وسادات": "مخده",
+        "بطانيات": "بطانيه",
+        "لمبات": "لمبه",
+        "افياش": "فيش",
+        "مكيفات": "مكيف",
+        "حجوزات": "حجز",
+        "ثلاجات": "ثلاجه",
+        "مغاسل": "مغسله",
+        "حنفيات": "حنفيه",
+        "بلاعات": "بلاعه",
+        "سيفونات": "سيفون",
+        "ريسبشن": "استقبال",
+        "فرونت ديسك": "استقبال",
+        "هاوس كيبنق": "housekeeping",
+        "هاوسكيبنج": "housekeeping",
+        "مينتيننس": "maintenance",
+        "مانتننس": "maintenance",
+        "روم سيرفس": "room service",
+        "رومسيرفس": "room service",
+        "لاندري": "laundry",
+        "لاندرى": "laundry",
+        "باركنق": "parking",
+        "باركينج": "parking",
+        "سيكيورتي": "security",
+        "سكورتي": "security",
+        "ريزرفيشن": "reservations",
+        "رزرفيشن": "reservations",
+        "فود اند بفريج": "food and beverage",
+        "اوبريتر": "operator",
+        "اوبريتور": "operator"
+    }
+
+    for old, new in arabic_replacements.items():
+        text = re.sub(
+            r"(?<!\w)" + re.escape(old) + r"(?!\w)",
+            new,
+            text
+        )
+
+    return text
 
 
 def clean_complaint(text):
+
+    if not text:
+        return ""
+
+    text = str(text)
+
+    # Remove email addresses.
+    text = re.sub(
+        r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b",
+        " ",
+        text
+    )
+
+    # Remove phone numbers.
+    text = re.sub(
+        r"(?<!\w)(?:\+?966|0)?[0-9٠-٩۰-۹]{8,12}(?!\w)",
+        " ",
+        text
+    )
+
     return normalize_text(text)
 
 
 # =========================================================
-# AI classification
+# Load the Hugging Face Pretrained Model
+# =========================================================
+
+@lru_cache(maxsize=1)
+def get_classifier():
+
+    return pipeline(
+        "zero-shot-classification",
+        model=MODEL_NAME,
+        device=-1
+    )
+
+
+# =========================================================
+# AI Complaint Classification
+# =========================================================
+
+def analyze_complaint(complaint, language="Arabic"):
+
+    text = clean_complaint(complaint)
+
+    if not text or len(text.split()) < 2:
+
+        return {
+            "department": NEEDS_REVIEW,
+            "confidence": 0.0,
+            "top_predictions": []
+        }
+
+    model = get_classifier()
+
+    # Classify Arabic or English complaint text.
+    # Candidate department descriptions remain in English.
+    result = model(
+        text,
+        candidate_labels=MODEL_LABELS,
+        hypothesis_template="This hotel complaint concerns {}.",
+        multi_label=False
+    )
+
+    predictions = []
+
+    # Convert the model labels into hotel department names.
+    for label, score in zip(
+        result["labels"],
+        result["scores"]
+    ):
+
+        department = NEEDS_REVIEW
+
+        for name, description in DEPARTMENT_LABELS.items():
+
+            if label == description:
+                department = name
+                break
+
+        if label == UNCLEAR_LABEL:
+            department = NEEDS_REVIEW
+
+        predictions.append({
+            "department": department,
+            "confidence": round(float(score), 4),
+            "label": label
+        })
+
+    if not predictions:
+
+        return {
+            "department": NEEDS_REVIEW,
+            "confidence": 0.0,
+            "top_predictions": []
+        }
+
+    # The model ranks candidate departments by relevance.
+    best = predictions[0]
+
+    # Send vague complaints for manual review.
+    if best["department"] == NEEDS_REVIEW:
+
+        department = NEEDS_REVIEW
+
+    else:
+
+        department = best["department"]
+
+    return {
+        "department": department,
+        "confidence": best["confidence"],
+        "top_predictions": predictions[:5]
+    }
+
+
+# =========================================================
+# Department Scores
 # =========================================================
 
 def get_department_scores(complaint):
-    complaint = clean_complaint(complaint)
 
-    if not complaint:
-        return {}
+    result = analyze_complaint(complaint)
 
-    classifier = load_model()
+    scores = {
+        department: 0.0
+        for department in DEPARTMENTS
+    }
 
-    labels = list(DEPARTMENTS)
+    for prediction in result["top_predictions"]:
 
-    prompt = """
-    You are classifying hotel guest complaints into exactly one hotel department.
+        department = prediction["department"]
 
-    Understand Arabic, Saudi Arabic dialect, and English.
-    Select the department that is responsible for solving the actual problem.
+        if department in scores:
 
-    Room cleaning, bathroom cleaning, room tidying, dirty towels,
-    dirty sheets, and room hygiene belong to Housekeeping.
-
-    Broken air conditioning, plumbing, electrical faults, water leaks,
-    and broken equipment belong to Maintenance.
-
-    Food ordered to the guest room belongs to Room Service.
-    Restaurant dining problems belong to Food and Beverage.
-
-    Front desk and check-in problems belong to Reception.
-
-    Do not confuse cleaning with repair.
-    Do not confuse room service with restaurant service.
-    """
-
-    results = classifier(
-        complaint,
-        labels,
-        threshold=0.0,
-        prompt=prompt,
-        examples=EXAMPLES,
-    )[0]
-
-    scores = {}
-
-    for result in results:
-        label = result.get("label")
-        score = result.get("score", 0.0)
-
-        if label in DEPARTMENTS:
-            scores[label] = float(score)
+            scores[department] = prediction["confidence"]
 
     return scores
 
 
-def classify_department(complaint):
-    try:
-        scores = get_department_scores(complaint)
+# =========================================================
+# Compatibility Function
+# =========================================================
 
-        if not scores:
-            return NEEDS_REVIEW
+def classify_department(complaint, language="Arabic"):
 
-        return max(scores, key=scores.get)
+    result = analyze_complaint(
+        complaint,
+        language
+    )
 
-    except Exception as error:
-        logger.exception("Classification error: %s", error)
-        return NEEDS_REVIEW
+    return result["department"]
+
+
+# Keep compatibility with the existing application.
+def start_worker(db_path=None):
+    return None
 
 
 # =========================================================
-# Complaint analysis
+# Classification Tests
 # =========================================================
 
-def analyze_complaint(complaint):
-    try:
-        scores = get_department_scores(complaint)
+if __name__ == "__main__":
 
-        if not scores:
-            return {
-                "department": NEEDS_REVIEW,
-                "scores": {},
-                "confidence": 0.0,
-            }
+    tests = [
+        "المكيف ما يبرد",
+        "The air conditioner is not cooling",
+        "الحمام يحتاج تنظيف",
+        "The bathroom needs cleaning",
+        "طلبت عشاء للغرفة وما وصل",
+        "I ordered dinner to my room but it never arrived",
+        "الواي فاي يفصل",
+        "The WiFi keeps disconnecting",
+        "ملابسي ضاعت من المغسلة",
+        "My clothes were lost by the laundry",
+        "ما لقيت موقف لسيارتي",
+        "I cannot find a parking space",
+        "ابغى اغير تاريخ الحجز",
+        "I want to change my reservation date",
+        "موظف الاستقبال تعامل معي بطريقة سيئة",
+        "The receptionist was rude to me",
+        "تلفون الغرفة ما يشتغل",
+        "The room telephone is not working",
+        "شنطي ما وصلت للغرفة",
+        "My luggage was not delivered to my room",
+        "عندي مشكلة",
+        "I have a problem"
+    ]
 
-        department = max(scores, key=scores.get)
+    print("\nAL SHOHADA HOTEL AI CLASSIFICATION TEST")
+    print("=" * 60)
 
-        return {
-            "department": department,
-            "scores": scores,
-            "confidence": scores[department],
-        }
+    print("Loading Hugging Face model...")
 
-    except Exception as error:
-        logger.exception("Complaint analysis error: %s", error)
+    get_classifier()
 
-        return {
-            "department": NEEDS_REVIEW,
-            "scores": {},
-            "confidence": 0.0,
-        }
+    print("Model loaded successfully!")
 
+    for complaint in tests:
 
-# =========================================================
-# Background worker
-# =========================================================
+        result = analyze_complaint(complaint)
 
-def start_worker():
-    try:
-        load_model()
-        logger.info("AI classification worker started")
+        print("\nComplaint:", complaint)
+        print("Predicted Department:", result["department"])
+        print("Confidence:", result["confidence"])
 
-    except Exception as error:
-        logger.exception("AI worker failed: %s", error)
+        print("Top Predictions:")
+
+        for prediction in result["top_predictions"]:
+
+            print(
+                prediction["department"],
+                prediction["confidence"]
+            )
+
+    print("=" * 60)
