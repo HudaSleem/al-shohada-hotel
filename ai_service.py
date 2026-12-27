@@ -1,6 +1,3 @@
-# Al Shohada Hotel - AI Complaint Classification
-# Arabic Translation + Hugging Face Zero-Shot AI
-
 import re
 import unicodedata
 from functools import lru_cache
