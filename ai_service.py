@@ -7,25 +7,17 @@ from functools import lru_cache
 from transformers import pipeline
 
 # =========================================================
-
-# Al Shohada Hotel - AI Complaint Classification
-
-# Hugging Face Multilingual Zero-Shot Model
-
-# Supports Arabic and English complaints
-
+# My AI complaint classification system for Al Shohada Hotel
+# I used a multilingual Hugging Face model to work with Arabic and English complaints.
 # =========================================================
 
-# Name of the pretrained multilingual model.
-
+# I selected this pretrained model because the system needs to understand both languages.
 MODEL_NAME = "Horizon-Labs/multilingual-zeroshot-base"
 
-# Used when a complaint cannot be classified clearly.
-
+# I use this status when the system cannot decide on a suitable department.
 NEEDS_REVIEW = "Needs Review"
 
-# List of hotel departments available in the system.
-
+# These are the hotel departments that my classification system can identify.
 DEPARTMENTS = [
 
     "Maintenance",
@@ -52,8 +44,7 @@ DEPARTMENTS = [
 
 ]
 
-# Descriptions help the AI understand the responsibilities of each department.
-
+# I wrote a description for each department to help the AI understand what kind of complaints belong to it.
 DEPARTMENT_LABELS = {
 
     "Maintenance": (
@@ -188,7 +179,7 @@ DEPARTMENT_LABELS = {
 
 }
 
-# Label for complaints that do not match a specific department.
+# I added a general label for complaints that do not provide enough information to identify a department.
 
 UNCLEAR_LABEL = (
 
@@ -198,18 +189,15 @@ UNCLEAR_LABEL = (
 
 )
 
-# Combine department descriptions with the unclear label.
+# I combine all department descriptions with the unclear option so the model can compare them together.
 
 MODEL_LABELS = list(DEPARTMENT_LABELS.values()) + [UNCLEAR_LABEL]
 
 # =========================================================
-
-# Department Keywords for Fallback Classification
-
+# Keyword Rules I Added as a Backup Classification Method
 # =========================================================
 
-# These keywords are used only when the AI result is not confident.
-
+# I use these keywords when the AI prediction is not clear enough.
 DEPARTMENT_KEYWORDS = {
 
     "Maintenance": [
@@ -446,27 +434,25 @@ DEPARTMENT_KEYWORDS = {
 
 }
 
-# Minimum AI confidence required to accept its prediction.
+# I set a minimum confidence score so the AI does not automatically accept weak predictions.
 
 CONFIDENCE_THRESHOLD = 0.50
 
 # =========================================================
-
-# Arabic and English Text Normalization
-
+# Preparing Arabic and English Complaint Text
 # =========================================================
 
-# This function prepares complaint text before classification.
+# I created this function to make the complaint text easier for the model to process.
 
 def normalize_text(value):
 
-    # Return an empty string if no text was provided.
+    # Handle missing complaint text without causing an error.
 
     if value is None:
 
         return ""
 
-    # Normalize the text, convert it to lowercase and remove extra spaces.
+    # Standardize the text, make English letters lowercase and remove spaces around it.
 
     text = unicodedata.normalize(
 
@@ -476,7 +462,7 @@ def normalize_text(value):
 
     ).lower().strip()
 
-    # Remove Arabic diacritics.
+    # Arabic diacritics are removed because they are not needed for classification.
 
     text = re.sub(
 
@@ -488,11 +474,11 @@ def normalize_text(value):
 
     )
 
-    # Remove the Arabic tatweel character.
+    # I remove tatweel to keep Arabic words in a simpler form.
 
     text = text.replace("ـ", "")
 
-    # Normalize different forms of Arabic letters.
+    # Some Arabic letters can be written in different forms, so I standardize them here.
 
     replacements = {
 
@@ -518,13 +504,13 @@ def normalize_text(value):
 
     }
 
-    # Apply the Arabic letter replacements.
+    # Apply the changes to the complaint one letter at a time.
 
     for old, new in replacements.items():
 
         text = text.replace(old, new)
 
-    # Convert Arabic and Persian digits into English digits.
+    # I convert Arabic and Persian numbers into English digits to make them consistent.
 
     text = text.translate(
 
@@ -538,17 +524,17 @@ def normalize_text(value):
 
     )
 
-    # Reduce repeated characters and remove unnecessary symbols.
+    # Shorten repeated letters and replace punctuation with spaces.
 
     text = re.sub(r"(.)\1{2,}", r"\1\1", text)
 
     text = re.sub(r"[^\w\s]", " ", text)
 
-    # Remove extra spaces between words.
+    # Remove extra spaces so the words are easier to compare.
 
     text = re.sub(r"\s+", " ", text).strip()
 
-    # Normalize common Arabic hotel expressions.
+    # I also included common hotel expressions and different ways guests may write them.
 
     arabic_replacements = {
 
@@ -658,7 +644,7 @@ def normalize_text(value):
 
     }
 
-    # Replace common expressions only when they appear as complete words.
+    # I replace these expressions only when they appear as separate words.
 
     for old, new in arabic_replacements.items():
 
@@ -672,25 +658,25 @@ def normalize_text(value):
 
         )
 
-    # Return the normalized text.
+    # The function returns the text after all the preparation steps.
 
     return text
 
-# This function removes personal information before classification.
+# I use this function to remove personal details before sending a complaint for classification.
 
 def clean_complaint(text):
 
-    # Return an empty string if no complaint was entered.
+    # If the guest did not enter a complaint, there is nothing to process.
 
     if not text:
 
         return ""
 
-    # Convert the complaint into a string.
+    # Make sure the input is treated as text.
 
     text = str(text)
 
-    # Remove email addresses.
+    # Remove email addresses to avoid including personal information in the analysis.
 
     text = re.sub(
 
@@ -702,7 +688,7 @@ def clean_complaint(text):
 
     )
 
-    # Remove phone numbers.
+    # Remove phone numbers from the complaint as well.
 
     text = re.sub(
 
@@ -714,23 +700,21 @@ def clean_complaint(text):
 
     )
 
-    # Normalize the remaining complaint text.
+    # After removing personal details, I normalize the remaining text.
 
     return normalize_text(text)
 
 # =========================================================
-
-# Load the Hugging Face Pretrained Model
-
+# Loading the Pretrained Hugging Face Model
 # =========================================================
 
-# Cache the model so it only needs to be loaded once.
+# I used caching here so the model does not have to load again every time a complaint is submitted.
 
 @lru_cache(maxsize=1)
 
 def get_classifier():
 
-    # Load the pretrained zero-shot classification model.
+    # Load the zero-shot classification pipeline that I selected for the project.
 
     return pipeline(
 
@@ -743,20 +727,18 @@ def get_classifier():
     )
 
 # =========================================================
-
-# AI Complaint Classification
-
+# Main Complaint Classification Process
 # =========================================================
 
-# Main function that analyzes a complaint and returns its department.
+# This is the main function I use to analyze a guest complaint and identify its department.
 
 def analyze_complaint(complaint, language="Arabic"):
 
-    # Clean the complaint before classification.
+    # First, I prepare the complaint text before passing it to the model.
 
     text = clean_complaint(complaint)
 
-    # Send empty or very short complaints for manual review.
+    # Very short or empty complaints do not provide enough context, so I send them for review.
 
     if not text or len(text.split()) < 2:
 
@@ -770,11 +752,11 @@ def analyze_complaint(complaint, language="Arabic"):
 
         }
 
-    # Load the pretrained AI classification model.
+    # Get the pretrained model that I loaded through the previous function.
 
     model = get_classifier()
 
-    # Let the AI classify the complaint before using keyword rules.
+    # I let the AI compare the complaint with the department descriptions and choose the closest match.
 
     result = model(
 
@@ -788,11 +770,11 @@ def analyze_complaint(complaint, language="Arabic"):
 
     )
 
-    # Store the AI department predictions and their scores.
+    # I prepare a list to keep the department predictions and their confidence scores.
 
     predictions = []
 
-    # Loop through the labels and scores returned by the AI model.
+    # Go through the labels and scores that the model returned.
 
     for label, score in zip(
 
@@ -802,15 +784,15 @@ def analyze_complaint(complaint, language="Arabic"):
 
     ):
 
-        # Set the default department to manual review.
+        # Start with the review status until a department is identified.
 
         department = NEEDS_REVIEW
 
-        # Match the AI label with the original department name.
+        # I connect the AI description back to the department name used in the hotel system.
 
         for name, description in DEPARTMENT_LABELS.items():
 
-            # If the description matches, get the department name.
+            # When the description matches the AI label, I save its department name.
 
             if label == description:
 
@@ -818,13 +800,13 @@ def analyze_complaint(complaint, language="Arabic"):
 
                 break
 
-        # Mark unclear complaints for manual review.
+        # If the model selects the unclear label, the complaint needs a human to check it.
 
         if label == UNCLEAR_LABEL:
 
             department = NEEDS_REVIEW
 
-        # Save the department, confidence score and model label.
+        # Keep the department name together with its score and original label.
 
         predictions.append({
 
@@ -836,11 +818,11 @@ def analyze_complaint(complaint, language="Arabic"):
 
         })
 
-    # Get the AI's highest-ranked prediction.
+    # The first item in the list is the prediction with the highest score.
 
     best = predictions[0] if predictions else None
 
-    # Accept the AI result if its confidence is high enough.
+    # I accept the AI prediction only when it identifies a department with enough confidence.
 
     if best and best["department"] != NEEDS_REVIEW:
 
@@ -856,7 +838,7 @@ def analyze_complaint(complaint, language="Arabic"):
 
             }
 
-    # Use keyword rules if the AI result is unclear or has low confidence.
+    # If the AI is uncertain, I use the keyword method as another way to classify the complaint.
 
     rule_scores = {
 
@@ -866,21 +848,21 @@ def analyze_complaint(complaint, language="Arabic"):
 
     }
 
-    # Compare the complaint with the keywords of each department.
+    # Check the complaint against the words and phrases assigned to each department.
 
     for department, keywords in DEPARTMENT_KEYWORDS.items():
 
-        # Check every keyword in the current department.
+        # Each department has its own list of terms related to its services.
 
         for keyword in keywords:
 
-            # Give more points to longer and more specific phrases.
+            # I increase the score whenever a department keyword appears in the complaint.
 
             if keyword in text:
 
                 rule_scores[department] += len(keyword.split()) + 1
 
-    # Sort departments from highest to lowest keyword score.
+    # Arrange the departments according to their keyword scores.
 
     ranked_rules = sorted(
 
@@ -892,21 +874,21 @@ def analyze_complaint(complaint, language="Arabic"):
 
     )
 
-    # Get the department with the highest rule score.
+    # Select the department that received the highest score from the keyword method.
 
     best_rule = ranked_rules[0]
 
-    # Use the rule-based result only if there is a clear match.
+    # I use this result only if the complaint contains at least one matching keyword.
 
     if best_rule[1] > 0:
 
-        # Check that the highest score is greater than the second score.
+        # Compare the top two scores to make sure the result is not tied with another department.
 
         if len(ranked_rules) > 1:
 
             if best_rule[1] > ranked_rules[1][1]:
 
-                # Return the department selected by the fallback rules.
+                # Return the department identified by the fallback method.
 
                 return {
 
@@ -930,7 +912,7 @@ def analyze_complaint(complaint, language="Arabic"):
 
                 }
 
-    # Send the complaint for manual review if neither method is clear.
+    # If both methods fail to identify a clear department, the complaint is sent for review.
 
     return {
 
@@ -943,20 +925,18 @@ def analyze_complaint(complaint, language="Arabic"):
     }
 
 # =========================================================
-
-# Department Scores
-
+# Getting the Scores for Each Department
 # =========================================================
 
-# This function returns the scores of all departments.
+# I added this function to make the classification scores available to other parts of the system.
 
 def get_department_scores(complaint):
 
-    # Analyze the complaint and get the classification results.
+    # Run the complaint through the main classification process.
 
     result = analyze_complaint(complaint)
 
-    # Create a dictionary with all departments and zero scores.
+    # Start with every department having a score of zero.
 
     scores = {
 
@@ -966,35 +946,33 @@ def get_department_scores(complaint):
 
     }
 
-    # Loop through the predictions returned by the classifier.
+    # Read the predictions produced by the classification function.
 
     for prediction in result["top_predictions"]:
 
-        # Get the department name from the prediction.
+        # Extract the department from the current prediction.
 
         department = prediction["department"]
 
-        # Save the score only if the department exists in the list.
+        # Only update the score when the department is part of the system's department list.
 
         if department in scores:
 
             scores[department] = prediction["confidence"]
 
-    # Return the department scores.
+    # Return the scores so they can be used by the application.
 
     return scores
 
 # =========================================================
-
-# Compatibility Function
-
+# Function Used by the Existing Application
 # =========================================================
 
-# Keep the same function interface used by the existing application.
+# I kept this function name and structure so the classification code remains compatible with my application.
 
 def classify_department(complaint, language="Arabic"):
 
-    # Analyze the complaint using the main classification function.
+    # Use the main function to get the complaint classification.
 
     result = analyze_complaint(
 
@@ -1004,29 +982,27 @@ def classify_department(complaint, language="Arabic"):
 
     )
 
-    # Return only the department name for the application.
+    # The application only needs the department name from this result.
 
     return result["department"]
 
-# Keep compatibility with the existing application.
+# I kept this function to avoid breaking the existing application interface.
 
-# This function currently does not start any background worker.
+# It currently does not run a background worker.
 
 def start_worker(db_path=None):
 
     return None
 
 # =========================================================
-
-# Classification Tests
-
+# Testing the Classification Results
 # =========================================================
 
-# Run these tests only when the file is executed directly.
+# These tests run when I execute this Python file directly, rather than importing it into the application.
 
 if __name__ == "__main__":
 
-    # Sample complaints used to test Arabic and English classification.
+    # I prepared Arabic and English examples to check how the system handles different hotel complaints.
 
     tests = [
 
@@ -1076,31 +1052,31 @@ if __name__ == "__main__":
 
     ]
 
-    # Print the title of the classification test.
+    # Print a heading so the classification results are easy to recognize in the terminal.
 
     print("\nAL SHOHADA HOTEL AI CLASSIFICATION TEST")
 
     print("=" * 60)
 
-    # Load the AI model before running the tests.
+    # Load the model before starting the examples.
 
     print("Loading Hugging Face model...")
 
     get_classifier()
 
-    # Confirm that the model has been loaded.
+    # Display a message once the model is ready.
 
     print("Model loaded successfully!")
 
-    # Test each complaint and display its classification result.
+    # Go through the sample complaints and check the department predicted for each one.
 
     for complaint in tests:
 
-        # Analyze the current complaint.
+        # Analyze one complaint at a time.
 
         result = analyze_complaint(complaint)
 
-        # Print the complaint and its predicted department.
+        # Show the original complaint and the department selected by the system.
 
         print("\nComplaint:", complaint)
 
@@ -1108,11 +1084,11 @@ if __name__ == "__main__":
 
         print("Confidence:", result["confidence"])
 
-        # Display the top predictions for the complaint.
+        # Display the other predictions returned by the model.
 
         print("Top Predictions:")
 
-        # Print the department and score for each prediction.
+        # Print each predicted department with its confidence score.
 
         for prediction in result["top_predictions"]:
 
@@ -1124,6 +1100,6 @@ if __name__ == "__main__":
 
             )
 
-    # Print the ending line of the test output.
+    # Add a final line to separate the test output.
 
     print("=" * 60)
