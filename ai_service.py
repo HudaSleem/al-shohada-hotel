@@ -1,15 +1,8 @@
 import re
-
 import unicodedata
-
 from functools import lru_cache
-
 from transformers import pipeline
 
-# =========================================================
-# My AI complaint classification system for Al Shohada Hotel
-# I used a multilingual Hugging Face model to work with Arabic and English complaints.
-# =========================================================
 
 # I selected this pretrained model because the system needs to understand both languages.
 MODEL_NAME = "Horizon-Labs/multilingual-zeroshot-base"
