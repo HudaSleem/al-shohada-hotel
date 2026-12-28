@@ -13,90 +13,84 @@ DEPARTMENTS = [
     "Reception",
     "Parking",
     "Food and Beverage",
-    "Room Service",
     "Telephone and Central",
     "Bell Desk",
     "Laundry",
     "Information Technology",
     "Guest Relations",
-    "Reservations"
+    "Reservations",
+    "Housekeeping"
 ]
 
 DEPARTMENT_LABELS = {
     "Maintenance": (
-        "technical faults, broken equipment and repair problems "
-        "inside hotel rooms and bathrooms, air conditioner not cooling "
-        "or not working, water leaking from pipes, ceiling or plumbing, "
-        "broken or blocked toilet, faulty shower, broken sink, "
-        "electrical problems, lights not working, damaged doors and locks, "
-        "equipment replacement and technical repairs. "
-        "This department handles faults and physical repairs, "
-        "not room cleaning, dust removal, bed making, changing dirty sheets "
-        "or general room tidiness"
+        "technical faults, broken equipment, air conditioning problems, "
+        "air conditioner not cooling, electrical problems, broken lights, "
+        "water leaks, plumbing faults, broken shower, broken sink, "
+        "blocked toilet, damaged doors, broken locks and physical repairs"
     ),
 
-    "Room Service": (
-        "delivering food orders to the guest room, room service requests, "
-        "missing towels, pillows, blankets, bottled water, room amenities, "
-        "guest requests for room cleaning, bathroom cleaning, "
-        "cleaning a dirty bathroom or toilet, removing dust, "
-        "tidying or arranging a messy room, making beds, changing sheets "
-        "and room cleanliness requests. This department handles guest room "
-        "service and room-related requests, not technical faults or repairs"
+    "Housekeeping": (
+        "hotel housekeeping, cleaning guest rooms, cleaning bathrooms, "
+        "dirty toilets, dirty floors, dirty rooms, dusty rooms, "
+        "room tidiness, making beds, changing bed sheets, "
+        "changing towels, missing towels, dirty towels, "
+        "room cleanliness, bathroom cleanliness, cleaning the fifth floor, "
+        "removing dust, cleaning and arranging guest rooms"
     ),
 
     "Reception": (
-        "hotel reception and front desk services, check in, check out, "
-        "room keys, guest registration, payment problems, hotel bills "
-        "and reception procedures"
+        "hotel reception, front desk, check in, check out, "
+        "room keys, guest registration, payment problems, "
+        "hotel bills and reception procedures"
     ),
 
     "Parking": (
-        "hotel parking services, unavailable parking spaces, parking access, "
-        "vehicle entry, valet parking and problems finding a parking space"
+        "hotel parking, unavailable parking spaces, parking access, "
+        "vehicle entry, valet parking and problems finding parking"
     ),
 
     "Food and Beverage": (
-        "food quality and dining in the hotel restaurant, buffet, breakfast, "
-        "lunch, dinner, spoiled food, cold food, restaurant cleanliness, "
-        "food taste and restaurant staff service"
+        "hotel restaurant, food and drinks, restaurant orders, "
+        "food delivery to guest rooms, breakfast, lunch, dinner, "
+        "buffet, food quality, cold food, spoiled food, "
+        "restaurant cleanliness and restaurant staff service"
     ),
 
     "Telephone and Central": (
-        "hotel room telephone not working, operator services, central "
-        "telephone calls, unanswered calls, wake up calls "
+        "hotel room telephone not working, operator services, "
+        "central telephone calls, unanswered calls, wake up calls "
         "and telephone communication problems"
     ),
 
     "Bell Desk": (
-        "hotel luggage and baggage handling, suitcases not delivered to "
-        "the room, luggage storage, luggage collection, bellboy assistance "
+        "hotel luggage handling, baggage delivery, suitcases, "
+        "luggage storage, luggage collection, bellboy assistance "
         "and baggage transportation"
     ),
 
     "Laundry": (
-        "washing and ironing guest clothes, laundry collection and delivery, "
+        "washing and ironing guest clothes, laundry collection, "
         "lost clothes, damaged garments, clothes not returned "
         "and laundry service delays"
     ),
 
     "Information Technology": (
-        "hotel internet and WiFi connection problems, computer systems, "
-        "technical software errors, printers, hotel digital systems "
-        "and network connectivity problems"
+        "hotel internet, WiFi connection problems, computer systems, "
+        "software errors, printers, digital systems and network problems"
     ),
 
     "Guest Relations": (
-        "complaints about hotel employee behavior, rude staff, "
-        "poor customer service, guest dissatisfaction, unfair treatment, "
-        "requests to speak to management, compensation requests "
-        "and general guest experience"
+        "guest dissatisfaction, room change requests, changing rooms, "
+        "room too small, uncomfortable room, guest complaints, "
+        "employee behavior, rude staff, poor customer service, "
+        "unfair treatment, compensation requests and general guest experience"
     ),
 
     "Reservations": (
-        "hotel room booking and reservations, booking confirmation, "
-        "reservation cancellation, changing booking dates, room availability, "
-        "booking errors and reservation modifications"
+        "hotel room booking, reservations, booking confirmation, "
+        "reservation cancellation, changing booking dates, "
+        "room availability, booking errors and reservation modifications"
     )
 }
 
@@ -171,7 +165,6 @@ def normalize_text(value):
         "ابغا": "ابغى",
         "ابي": "ابغى",
         "ابيك": "ابغى",
-        "احتاج": "احتاج",
         "عايز": "ابغى",
         "الحمامات": "حمام",
         "حمامات": "حمام",
@@ -180,6 +173,7 @@ def normalize_text(value):
         "الغرفه": "غرفه",
         "غرفة": "غرفه",
         "الغرفة": "غرفه",
+        "غرفتي": "غرفه",
         "وسخه": "وسخ",
         "متسخه": "متسخ",
         "قذره": "قذر",
@@ -221,9 +215,6 @@ def normalize_text(value):
         "هاوسكيبينج": "housekeeping",
         "مينتيننس": "maintenance",
         "مانتننس": "maintenance",
-        "روم سيرفس": "room service",
-        "رومسيرفس": "room service",
-        "لاندري": "laundry",
         "لاندري": "laundry",
         "باركنق": "parking",
         "باركينج": "parking",
@@ -279,43 +270,58 @@ def clean_complaint(text):
 # =========================================================
 
 CLEAR_INTENT_PATTERNS = {
-    "Room Service": [
-        r"(?:حمام|الحمام|حمامات|الحمامات|دوره المياه|التواليت|مرحاض).{0,45}(?:يحتاج تنظيف|تحتاج تنظيف|تنظيف|نظيف|وسخ|متسخ|قذر|نظافه|مو نظيف|غير نظيف)",
-        r"(?:تنظيف|نظف|نظيف|وسخ|متسخ|قذر|نظافه|مو نظيف|غير نظيف).{0,45}(?:حمام|الحمام|حمامات|الحمامات|دوره المياه|التواليت|مرحاض)",
-        r"(?:غرفه|الغرفه|غرفتي|الغرفه عندي).{0,45}(?:تحتاج ترتيب|يحتاج ترتيب|ترتيب|تنظيف|نظافه|وسخه|وسخ|غبار|مبهدله|مو نظيفه|غير نظيفه)",
-        r"(?:ترتيب|رتب|تنظيف|نظف|غبار|وسخ|متسخ|نظافه|مو نظيف|غير نظيف).{0,45}(?:غرفه|الغرفه|غرفتي|سرير|السرير)",
-        r"(?:شرشف|ملايات|مناشف|فوط|مخده|مخدات|بطانيه|مويه|مياه|ماء|اكل|عشاء|فطور).{0,35}(?:متسخه|وسخه|تغيير|تبديل|تنظيف|ما انغارت|لم تتغير)",
-        r"(?:ابغى|ابي|احتاج|طلبت|جيب|توصيل).{0,35}(?:مناشف|منشفه|مخده|مخدات|بطانيه|مويه|مياه|ماء|اكل|عشاء|فطور)",
-        r"(?:مناشف|منشفه|مخده|مخدات|بطانيه|مويه|مياه|ماء|اكل|عشاء|فطور).{0,35}(?:للغرفه|للغرف|ما وصل|ما وصلت|توصيل|اضافيه)",
-        r"(?:bathroom|toilet|room|bed|sheets|towels).{0,45}(?:clean|dirty|messy|tidy|dust|cleaning|needs cleaning)",
-        r"(?:clean|dirty|messy|tidy|dust|cleaning|needs cleaning).{0,45}(?:bathroom|toilet|room|bed|sheets|towels)",
-        r"(?:room service|room).{0,35}(?:cleaning|tidying|dirty|messy|not clean|needs cleaning)",
-        r"(?:extra towels|extra pillow|blanket|water|food|dinner|breakfast).{0,35}(?:room|deliver|missing|not delivered)",
-        r"(?:room|deliver|missing|not delivered).{0,35}(?:extra towels|extra pillow|blanket|water|food|dinner|breakfast)"
+
+    "Housekeeping": [
+        r"(?:حمام|مرحاض|تواليت|دوره المياه).{0,50}(?:تنظيف|نظيف|وسخ|متسخ|قذر|نظافه|ريح|رائحه|ريحة)",
+        r"(?:تنظيف|نظيف|وسخ|متسخ|قذر|نظافه|ريح|رائحه|ريحة).{0,50}(?:حمام|مرحاض|تواليت|دوره المياه)",
+        r"(?:غرفه|غرفتي|غرفه الفندق).{0,50}(?:ترتيب|تنظيف|نظافه|وسخ|متسخ|غبار|مبهدله|غير نظيف)",
+        r"(?:ترتيب|تنظيف|نظافه|وسخ|متسخ|غبار|غير نظيف).{0,50}(?:غرفه|غرفتي|سرير)",
+        r"(?:شرشف|مناشف|فوط|مخده|بطانيه).{0,40}(?:تغيير|تبديل|متسخ|وسخ|ناقص|ما تغير)",
+        r"(?:ابغى|ابي|احتاج).{0,35}(?:تنظيف|ترتيب|مناشف|شرشف|مخده|بطانيه)",
+        r"(?:floor|bathroom|toilet|room|bed|sheets|towels).{0,50}(?:dirty|dusty|messy|clean|cleaning|tidy)",
+        r"(?:dirty|dusty|messy|clean|cleaning|tidy).{0,50}(?:floor|bathroom|toilet|room|bed|sheets|towels)",
+        r"(?:bathroom|toilet|room).{0,40}(?:smell|smells|smelly|bad smell|dirty)",
+        r"(?:smell|smells|smelly|bad smell).{0,40}(?:bathroom|toilet|room)",
+        r"(?:the )?(?:\d+)(?:st|nd|rd|th)? floor.{0,40}(?:dirty|dusty|clean|messy)",
+        r"(?:dirty|dusty|messy|clean).{0,40}(?:floor|floors)",
+        r"(?:room|bathroom|floor).{0,40}(?:needs cleaning|not clean|is dirty)",
+        r"(?:cleaning|housekeeping).{0,40}(?:room|bathroom|floor)"
     ],
 
     "Maintenance": [
-        r"(?:مكيف|المكيف|تكييف|التكييف).{0,40}(?:خربان|عطلان|ما يبرد|لا يبرد|ما يشتغل|لا يعمل|عطل|ضعيف|حار)",
-        r"(?:تسريب|تهريب|ينقط|ينزل ماء|موية نازله|ماسوره|سباكه|حنفيه|بلاعه|سيفون).{0,40}(?:ماء|موية|حمام|مغسله|غرفه|الغرفه)?",
-        r"(?:لمبه|اللمبه|نور|اضاءه|فيش|كهرباء|باب|قفل|دش|سخان|مصعد).{0,35}(?:خربان|ما يشتغل|لا يعمل|مكسور|عطل|معطل)",
-        r"(?:air conditioner|ac|heater|light|lamp|door lock|shower|toilet|elevator).{0,40}(?:broken|not working|does not work|not cooling|leaking|faulty)",
-        r"(?:broken|not working|does not work|not cooling|leaking|faulty).{0,40}(?:air conditioner|ac|heater|light|lamp|door lock|shower|toilet|elevator)"
+        r"(?:مكيف|تكييف).{0,40}(?:خربان|عطلان|ما يبرد|لا يبرد|ما يشتغل|لا يعمل|عطل|ضعيف|حار)",
+        r"(?:تسريب|تهريب|ينقط|ينزل ماء|ماسوره|سباكه|حنفيه|بلاعه|سيفون).{0,40}(?:ماء|مويه|حمام|مغسله|غرفه)?",
+        r"(?:لمبه|نور|اضاءه|فيش|كهرباء|باب|قفل|دش|سخان|مصعد).{0,35}(?:خربان|ما يشتغل|لا يعمل|مكسور|عطل|معطل)",
+        r"(?:air conditioner|ac|heater|light|lamp|door lock|shower|elevator).{0,40}(?:broken|not working|does not work|not cooling|leaking|faulty)",
+        r"(?:broken|not working|does not work|not cooling|leaking|faulty).{0,40}(?:air conditioner|ac|heater|light|lamp|door lock|shower|elevator)",
+        r"(?:the )?ac.{0,40}(?:not working|not cooling|broken|too hot)",
+        r"(?:the )?air conditioner.{0,40}(?:not working|not cooling|broken|too hot)"
+    ],
+
+    "Guest Relations": [
+        r"(?:الغرفه|غرفتي|الغرفه صغيره|الغرفه ضيقه).{0,50}(?:صغيره|ضيقه|ابغى اغير|تغيير|غير مريحه)",
+        r"(?:ابغى|ابي|احتاج).{0,40}(?:تغيير الغرفه|اغير الغرفه|غرفه اكبر|غرفه ثانيه)",
+        r"(?:تغيير|تبديل).{0,40}(?:الغرفه|غرفتي)",
+        r"(?:room|my room).{0,40}(?:too small|very small|uncomfortable|need to change|want to change)",
+        r"(?:change|switch|move).{0,40}(?:my room|the room|room)",
+        r"(?:staff|employee|receptionist).{0,40}(?:rude|unprofessional|bad attitude|poor treatment)",
+        r"(?:موظف|موظفه|استقبال).{0,40}(?:سيء|وقح|تعامل سيء|اسلوب سيء)"
     ],
 
     "Reservations": [
-        r"(?:حجز|الحجز).{0,40}(?:تغيير|الغاء|إلغاء|تعديل|تأكيد|تاريخ|مو موجود|مفقود)",
-        r"(?:تغيير|الغاء|إلغاء|تعديل|تأكيد|اغير|ابغى اغير|ابغى اعدل).{0,40}(?:حجز|الحجز|موعد الحجز|تاريخ الحجز)",
+        r"(?:حجز).{0,40}(?:تغيير|الغاء|إلغاء|تعديل|تأكيد|تاريخ|مو موجود|مفقود)",
+        r"(?:تغيير|الغاء|إلغاء|تعديل|تأكيد).{0,40}(?:حجز|موعد الحجز|تاريخ الحجز)",
         r"(?:reservation|booking).{0,40}(?:change|cancel|confirm|date|modify|availability)",
-        r"(?:change|cancel|confirm|modify).{0,40}(?:reservation|booking|booking date)"
+        r"(?:change|cancel|confirm|modify).{0,40}(?:reservation|booking)"
     ],
 
     "Information Technology": [
-        r"(?:واي فاي|wifi|wi fi|انترنت|الانترنت|شبكه|الشبكه).{0,35}(?:يفصل|ضعيف|ما يشتغل|لا يعمل|مقطوع|بطيء|ما فيه)",
+        r"(?:واي فاي|wifi|wi fi|انترنت|شبكه).{0,35}(?:يفصل|ضعيف|ما يشتغل|لا يعمل|مقطوع|بطيء|ما فيه)",
         r"(?:wifi|wi fi|internet|network).{0,35}(?:disconnect|slow|not working|no connection|weak)"
     ],
 
     "Telephone and Central": [
-        r"(?:هاتف|التلفون|تلفون|سنترال).{0,35}(?:ما يشتغل|لا يعمل|ما يرد|لا يرد|عطل)",
+        r"(?:هاتف|تلفون|سنترال).{0,35}(?:ما يشتغل|لا يعمل|ما يرد|لا يرد|عطل)",
         r"(?:room phone|telephone|operator|central).{0,35}(?:not working|no answer|broken|fault)"
     ],
 
@@ -326,24 +332,20 @@ CLEAR_INTENT_PATTERNS = {
     ],
 
     "Laundry": [
-        r"(?:ملابس|ملابسي|غسيل الملابس|المغسله|المغسلة).{0,35}(?:ضاعت|تأخرت|ما رجعت|تلفت|غسيل|كي)",
+        r"(?:ملابس|ملابسي|غسيل الملابس|المغسله).{0,35}(?:ضاعت|تأخرت|ما رجعت|تلفت|غسيل|كي)",
         r"(?:laundry|clothes).{0,35}(?:lost|delayed|damaged|washing|ironing)"
     ],
 
     "Food and Beverage": [
-        r"(?:مطعم|بوفيه|فطور|غداء|عشاء|اكل|الأكل|الطعام).{0,35}(?:بارد|سيء|مو طيب|مو لذيذ|سيئ|ناقص|جودته|نظيف)",
-        r"(?:food|restaurant|buffet|breakfast|lunch|dinner).{0,35}(?:cold|bad|poor|tasteless|quality|missing)"
+        r"(?:مطعم|بوفيه|فطور|غداء|عشاء|اكل|الطعام).{0,35}(?:بارد|سيء|مو طيب|مو لذيذ|ناقص|جودته)",
+        r"(?:food|restaurant|buffet|breakfast|lunch|dinner).{0,35}(?:cold|bad|poor|tasteless|quality|missing)",
+        r"(?:ordered|order).{0,40}(?:dinner|food|breakfast|meal).{0,40}(?:room|never arrived|not delivered)",
+        r"(?:dinner|food|breakfast|meal).{0,40}(?:ordered|not delivered|never arrived)"
     ],
 
     "Reception": [
-        r"(?:استقبال|ريسبشن|مفتاح الغرفه|فاتوره|الفاتوره|دفع).{0,35}(?:مشكله|ما يشتغل|خطا|غلط|تأخير|مفقود)",
+        r"(?:استقبال|ريسبشن|مفتاح الغرفه|فاتوره|دفع).{0,35}(?:مشكله|ما يشتغل|خطا|غلط|تأخير|مفقود)",
         r"(?:reception|front desk|room key|bill|payment).{0,35}(?:problem|error|wrong|missing|delayed|not working)"
-    ],
-
-    "Guest Relations": [
-        r"(?:موظف|الموظف|موظفه|الموظفه|استقبال).{0,50}(?:سيء|سيئ|وقح|ما احترم|تعامل سيء|اسلوبه سيء|بطريقه سيئه)",
-        r"(?:تعامل|اسلوب|خدمه).{0,40}(?:سيء|سيئ|وقح|سيئه|ما عجبني)",
-        r"(?:staff|employee|receptionist).{0,35}(?:rude|unprofessional|bad attitude|poor treatment)"
     ],
 
     "Bell Desk": [
@@ -355,10 +357,12 @@ CLEAR_INTENT_PATTERNS = {
 
 def _clear_intent_department(text):
     """Return a department only when the complaint clearly matches an intent."""
+
     for department, patterns in CLEAR_INTENT_PATTERNS.items():
         for pattern in patterns:
             if re.search(pattern, text, flags=re.IGNORECASE):
                 return department
+
     return None
 
 
@@ -368,6 +372,7 @@ def _clear_intent_department(text):
 
 @lru_cache(maxsize=1)
 def get_translator():
+
     return pipeline(
         "translation",
         model=TRANSLATION_MODEL_NAME,
@@ -590,8 +595,15 @@ if __name__ == "__main__":
         "الحمامات تحتاج تنظيف",
         "الغرفة تحتاج ترتيب",
         "الحمام وسخ",
+        "الحمام ريحته سيئة",
         "الغرفة فيها غبار",
+        "الدور الخامس متسخ",
         "The bathroom needs cleaning",
+        "The bathroom smell bad",
+        "The fifth floor is dirty",
+        "The room needs tidying",
+        "The bed is so small, I need to change my room",
+        "The room is too small, need to change my room",
         "طلبت عشاء للغرفة وما وصل",
         "I ordered dinner to my room but it never arrived",
         "الواي فاي يفصل",
