@@ -5,6 +5,7 @@ import uuid
 import base64
 import textwrap
 import html
+import threading
 from supabase import create_client
 from ai_service import analyze_complaint, classify_department, NEEDS_REVIEW
 
@@ -58,7 +59,51 @@ def get_supabase():
 
 # Connect to Supabase so I can save complaints and upload images.
 supabase = get_supabase()
+# =====================================================
+# BACKGROUND ZERO-SHOT CLASSIFICATION
+# =====================================================
 
+def classify_complaint_background(complaint_id, complaint_text):
+    try:
+        # Analyze the complaint using the zero-shot AI model.
+        result = analyze_complaint(complaint_text)
+
+        # Get the department predicted by the model.
+        department = result.get("department", NEEDS_REVIEW)
+
+        # Get the classification status.
+        ai_status = result.get("status", NEEDS_REVIEW)
+
+        # Save the classification result in Supabase.
+        supabase.table("complaints").update({
+            "department": department,
+            "ai_status": ai_status,
+            "analysis_error": result.get("error"),
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }).eq("complaint_ref", complaint_id).execute()
+
+        print(
+            f"Zero-Shot Classification: "
+            f"{complaint_id} -> {department}"
+        )
+
+    except Exception as error:
+        print("Background Classification Error:", repr(error))
+
+        try:
+            # Save the review status if classification fails.
+            supabase.table("complaints").update({
+                "department": NEEDS_REVIEW,
+                "ai_status": NEEDS_REVIEW,
+                "analysis_error": str(error),
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }).eq("complaint_ref", complaint_id).execute()
+
+        except Exception as database_error:
+            print(
+                "Failed to update classification:",
+                repr(database_error)
+            )
 
 # =====================================================
 # 3. SESSION STATE
@@ -642,6 +687,17 @@ def save_complaint(
         response = supabase.table(
             "complaints"
         ).insert(record).execute()
+        # Start AI classification in a background thread.
+        worker = threading.Thread(
+           target=classify_complaint_background,
+           args=(complaint_id, complaint_text),
+           daemon=True
+)
+
+        worker.start()
+
+        # Return immediately without waiting for AI classification.
+        return True
 
         # Return success as soon as the complaint is saved.
         return True
